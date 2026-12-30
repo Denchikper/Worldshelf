@@ -1,13 +1,23 @@
 //! Prints the passport collected from a server folder as JSON; warnings go to stderr.
 use std::{env, path::PathBuf, process::ExitCode};
+use worldshelf_core::modrinth::{identify, HttpModrinth};
 
 fn main() -> ExitCode {
-    let Some(dir) = env::args_os().nth(1).map(PathBuf::from) else {
-        eprintln!("usage: worldshelf-scan <server-folder>");
+    let mut args = env::args_os().skip(1);
+    let first = args.next();
+    let modrinth = first.as_deref().is_some_and(|arg| arg == "--modrinth");
+    let dir = if modrinth { args.next() } else { first };
+    let Some(dir) = dir.map(PathBuf::from) else {
+        eprintln!("usage: worldshelf-scan [--modrinth] <server-folder>");
         return ExitCode::from(2);
     };
     match worldshelf_core::scan(&dir) {
-        Ok(report) => {
+        Ok(mut report) => {
+            if modrinth {
+                report
+                    .warnings
+                    .extend(identify(&mut report.passport, &HttpModrinth::default()));
+            }
             for w in &report.warnings {
                 eprintln!("warning: {w}");
             }
