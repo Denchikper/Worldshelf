@@ -1,4 +1,4 @@
-use crate::{Modrinth, Passport, Side};
+use crate::{Mod, Modrinth, Passport, Side};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::json;
@@ -74,16 +74,18 @@ impl ModrinthApi for HttpModrinth {
 }
 
 pub fn identify(passport: &mut Passport, api: &dyn ModrinthApi) -> Vec<String> {
-    if passport.edited.iter().any(|field| field == "mods") {
-        return vec![];
+    let edited = |field: &str| passport.edited.iter().any(|f| f == field);
+    let (skip_mods, skip_plugins) = (edited("mods"), edited("plugins"));
+    let mut items: Vec<&mut Mod> = Vec::new();
+    if !skip_mods {
+        items.extend(passport.mods.iter_mut());
     }
+    if !skip_plugins {
+        items.extend(passport.plugins.iter_mut());
+    }
+    items.retain(|item| item.modrinth.is_none());
 
-    let mut hashes: Vec<_> = passport
-        .mods
-        .iter()
-        .filter(|item| item.modrinth.is_none())
-        .map(|item| item.sha512.clone())
-        .collect();
+    let mut hashes: Vec<_> = items.iter().map(|item| item.sha512.clone()).collect();
     if hashes.is_empty() {
         return vec![];
     }
@@ -115,11 +117,7 @@ pub fn identify(passport: &mut Passport, api: &dyn ModrinthApi) -> Vec<String> {
         }
     };
 
-    for item in passport
-        .mods
-        .iter_mut()
-        .filter(|item| item.modrinth.is_none())
-    {
+    for item in items {
         let Some(version) = versions.get(&item.sha512) else {
             continue;
         };

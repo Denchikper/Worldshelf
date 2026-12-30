@@ -40,6 +40,8 @@ pub struct Passport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mods: Vec<Mod>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plugins: Vec<Mod>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub edited: Vec<String>,
 }
 impl Default for Passport {
@@ -55,6 +57,7 @@ impl Default for Passport {
             players: Vec::new(),
             ending: None,
             mods: Vec::new(),
+            plugins: Vec::new(),
             edited: Vec::new(),
         }
     }
@@ -181,6 +184,39 @@ fn jar_json(path: &Path, name: &str) -> Option<Value> {
     let result = serde_json::from_reader(zip.by_name(name).ok()?).ok();
     result
 }
+fn jar_text(path: &Path, name: &str) -> Option<String> {
+    let mut zip = ZipArchive::new(File::open(path).ok()?).ok()?;
+    let mut data = String::new();
+    zip.by_name(name).ok()?.read_to_string(&mut data).ok()?;
+    Some(data)
+}
+fn nbt<'a>(value: &'a fastnbt::Value, path: &[&str]) -> Option<&'a fastnbt::Value> {
+    path.iter().try_fold(value, |v, key| match v {
+        fastnbt::Value::Compound(map) => map.get(*key),
+        _ => None,
+    })
+}
+// Top-level `key: value` from plugin.yml / paper-plugin.yml; nested keys are indented and skipped.
+fn yaml_field(data: &str, key: &str) -> Option<String> {
+    data.lines()
+        .find_map(|line| {
+            let (k, v) = line.split_once(':')?;
+            (k == key).then(|| v.trim().trim_matches(['"', '\'']).to_owned())
+        })
+        .filter(|v| !v.is_empty())
+}
+fn plugin_metadata(path: &Path, m: &mut Mod) -> bool {
+    let Some(data) = ["paper-plugin.yml", "plugin.yml"]
+        .iter()
+        .find_map(|name| jar_text(path, name))
+    else {
+        return false;
+    };
+    m.name = yaml_field(&data, "name");
+    m.id = m.name.as_ref().map(|n| n.to_lowercase());
+    m.version = yaml_field(&data, "version");
+    m.name.is_some()
+}
 fn version_dirs(root: &Path, path: &str) -> Vec<String> {
     entries(root, &root.join(path))
         .into_iter()
@@ -224,6 +260,15 @@ fn loader(root: &Path, jars: &[PathBuf]) -> Option<Loader> {
             });
         }
     }
+    // Paper ships as a paperclip launcher that is often renamed to server.jar.
+    if jars.iter().any(|p| {
+        jar_text(p, "META-INF/MANIFEST.MF").is_some_and(|m| m.contains("io.papermc.paperclip"))
+    }) {
+        return Some(Loader {
+            kind: "paper".into(),
+            version: None,
+        });
+    }
     for kind in ["paper", "spigot"] {
         if jars.iter().any(|p| {
             p.file_name()
@@ -241,6 +286,42 @@ fn loader(root: &Path, jars: &[PathBuf]) -> Option<Loader> {
     (!jars.is_empty()).then(|| Loader {
         kind: "vanilla".into(),
         version: None,
+    })
+}
+fn jar_files(root: &Path, dir: &str) -> Vec<(PathBuf, PathBuf)> {
+    entries(root, &root.join(dir))
+        .into_iter()
+        .filter(|p| p.is_file() && p.extension().is_some_and(|s| s.eq_ignore_ascii_case("jar")))
+        .filter_map(|p| safe(root, &p).map(|real| (p, real)))
+        .collect()
+}
+fn hashed(path: &Path, real: &Path, dir: &str) -> Result<Mod> {
+    let mut reader = BufReader::new(
+        File::open(real).with_context(|| format!("Cannot open {}", path.display()))?,
+    );
+    let mut sha1 = Sha1::new();
+    let mut sha512 = Sha512::new();
+    let mut buf = [0; 65536];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        sha1.update(&buf[..n]);
+        sha512.update(&buf[..n]);
+    }
+    Ok(Mod {
+        file: format!(
+            "{dir}/{}",
+            path.file_name().unwrap_or_default().to_string_lossy()
+        ),
+        id: None,
+        name: None,
+        version: None,
+        sha1: hex::encode(sha1.finalize()),
+        sha512: hex::encode(sha512.finalize()),
+        side: None,
+        modrinth: None,
     })
 }
 fn manifest_version(zip: &mut ZipArchive<File>) -> Option<String> {
@@ -337,12 +418,17 @@ pub fn scan(dir: &Path) -> Result<ScanReport> {
     let world = root.join(world_name);
     let mut years = Vec::new();
     if let Some(data) = read(&root, &world.join("level.dat")) {
-        let parsed: Result<Value, _> = fastnbt::from_reader(GzDecoder::new(data.as_slice()));
+        let parsed: Result<fastnbt::Value, _> =
+            fastnbt::from_reader(GzDecoder::new(data.as_slice()));
         match parsed {
-            Ok(nbt) => {
-                passport.minecraft = nbt["Data"]["Version"]["Name"].as_str().map(str::to_owned);
-                if let Some(ms) = nbt["Data"]["LastPlayed"].as_i64() {
-                    if let Some(date) = DateTime::from_timestamp_millis(ms) {
+            Ok(level) => {
+                if let Some(fastnbt::Value::String(name)) =
+                    nbt(&level, &["Data", "Version", "Name"])
+                {
+                    passport.minecraft = Some(name.clone());
+                }
+                if let Some(fastnbt::Value::Long(ms)) = nbt(&level, &["Data", "LastPlayed"]) {
+                    if let Some(date) = DateTime::from_timestamp_millis(*ms) {
                         years.push(date.year());
                     }
                 }
@@ -354,14 +440,16 @@ pub fn scan(dir: &Path) -> Result<ScanReport> {
         .into_iter()
         .filter(|p| p.is_file() && p.extension().is_some_and(|s| s.eq_ignore_ascii_case("jar")))
         .collect();
+    let version_json = jars
+        .iter()
+        .filter_map(|p| safe(&root, p))
+        .find_map(|p| jar_json(&p, "version.json"));
     if passport.minecraft.is_none() {
-        passport.minecraft = jars.iter().filter_map(|p| safe(&root, p)).find_map(|p| {
-            jar_json(&p, "version.json").and_then(|v| {
-                v["name"]
-                    .as_str()
-                    .or_else(|| v["id"].as_str())
-                    .map(str::to_owned)
-            })
+        passport.minecraft = version_json.as_ref().and_then(|v| {
+            v["name"]
+                .as_str()
+                .or_else(|| v["id"].as_str())
+                .map(str::to_owned)
         });
     }
     if passport.minecraft.is_none() {
@@ -370,51 +458,27 @@ pub fn scan(dir: &Path) -> Result<ScanReport> {
             .find_map(|p| version_in(&p.file_name()?.to_string_lossy()));
     }
     passport.loader = loader(&root, &jars);
-    passport.java = passport.minecraft.as_deref().and_then(java_version);
-    for path in entries(&root, &root.join("mods")) {
-        if !path.is_file()
-            || !path
-                .extension()
-                .is_some_and(|s| s.eq_ignore_ascii_case("jar"))
-        {
-            continue;
-        }
-        let Some(real) = safe(&root, &path) else {
-            continue;
-        };
-        let mut reader = BufReader::new(
-            File::open(&real).with_context(|| format!("Cannot open {}", path.display()))?,
-        );
-        let mut sha1 = Sha1::new();
-        let mut sha512 = Sha512::new();
-        let mut buf = [0; 65536];
-        loop {
-            let n = reader.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
-            sha1.update(&buf[..n]);
-            sha512.update(&buf[..n]);
-        }
-        let mut item = Mod {
-            file: format!(
-                "mods/{}",
-                path.file_name().unwrap_or_default().to_string_lossy()
-            ),
-            id: None,
-            name: None,
-            version: None,
-            sha1: hex::encode(sha1.finalize()),
-            sha512: hex::encode(sha512.finalize()),
-            side: None,
-            modrinth: None,
-        };
+    passport.java = version_json
+        .as_ref()
+        .and_then(|v| v["java_version"].as_u64())
+        .and_then(|j| u8::try_from(j).ok())
+        .or_else(|| passport.minecraft.as_deref().and_then(java_version));
+    for (path, real) in jar_files(&root, "mods") {
+        let mut item = hashed(&path, &real, "mods")?;
         match metadata(&real, &mut item) {
             Ok(true) => {}
             Ok(false) => warnings.push(format!("Unknown mod metadata: {}", item.file)),
             Err(e) => warnings.push(format!("Cannot read mod metadata {}: {e}", item.file)),
         }
         passport.mods.push(item);
+    }
+    for (path, real) in jar_files(&root, "plugins") {
+        let mut item = hashed(&path, &real, "plugins")?;
+        if !plugin_metadata(&real, &mut item) {
+            warnings.push(format!("Unknown plugin metadata: {}", item.file));
+        }
+        item.side = Some(Side::Server);
+        passport.plugins.push(item);
     }
     let mut players: BTreeMap<String, Player> = BTreeMap::new();
     for file in ["usercache.json", "whitelist.json", "ops.json"] {
@@ -440,7 +504,12 @@ pub fn scan(dir: &Path) -> Result<ScanReport> {
             }
         }
     }
-    for path in entries(&root, &world.join("playerdata")) {
+    // Before 26.x player files are in playerdata/, since then in players/data/.
+    let player_files = [world.join("playerdata"), world.join("players/data")]
+        .iter()
+        .flat_map(|dir| entries(&root, dir))
+        .collect::<Vec<_>>();
+    for path in player_files {
         if path.is_file() && path.extension().is_some_and(|s| s == "dat") {
             if let Some(uuid) = path.file_stem().and_then(|s| s.to_str()) {
                 players
@@ -509,6 +578,7 @@ pub fn merge(existing: &Passport, scanned: &Passport) -> Passport {
             "years" => result.years = existing.years.clone(),
             "players" => result.players = existing.players.clone(),
             "mods" => result.mods = existing.mods.clone(),
+            "plugins" => result.plugins = existing.plugins.clone(),
             _ => {}
         }
     }

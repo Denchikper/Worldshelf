@@ -24,6 +24,9 @@ struct Data {
     version: Version,
     #[serde(rename = "LastPlayed")]
     last: i64,
+    // Real level.dat files contain byte arrays; they must not break parsing.
+    #[serde(rename = "Flags")]
+    flags: fastnbt::ByteArray,
 }
 #[derive(Serialize)]
 struct Version {
@@ -44,6 +47,7 @@ fn level(root: &Path, version: &str) {
                     name: version.into(),
                 },
                 last: 1609459200000,
+                flags: fastnbt::ByteArray::new(vec![1, 2, 3]),
             },
         },
     )
@@ -240,4 +244,52 @@ fn ignores_external_symlinks() {
     )
     .unwrap();
     assert!(scan(t.path()).unwrap().passport.players.is_empty());
+}
+
+#[test]
+fn paper_server_26() {
+    let t = tempdir().unwrap();
+    jar(
+        &t.path().join("server.jar"),
+        &[
+            (
+                "META-INF/MANIFEST.MF",
+                "Main-Class: io.papermc.paperclip.Main\r\n",
+            ),
+            (
+                "version.json",
+                r#"{"id":"26.4.1","name":"26.4.1","java_version":25}"#,
+            ),
+        ],
+    );
+    fs::create_dir_all(t.path().join("plugins/Chunky")).unwrap();
+    jar(
+        &t.path().join("plugins/Chunky-1.5.jar"),
+        &[(
+            "plugin.yml",
+            "name: Chunky\nversion: '1.5.123'\ncommands:\n  name: nested\n",
+        )],
+    );
+    jar(&t.path().join("plugins/odd.jar"), &[]);
+    fs::create_dir_all(t.path().join("world/players/data")).unwrap();
+    fs::write(
+        t.path()
+            .join("world/players/data/12deb714-b4ca-38e5-ac8f-b2a6c44057af.dat"),
+        "",
+    )
+    .unwrap();
+    let r = scan(t.path()).unwrap();
+    let p = r.passport;
+    assert_eq!(p.loader.unwrap().kind, "paper");
+    assert_eq!(p.minecraft.as_deref(), Some("26.4.1"));
+    assert_eq!(p.java, Some(25));
+    assert_eq!(p.plugins.len(), 2);
+    let chunky = &p.plugins[0];
+    assert_eq!(chunky.file, "plugins/Chunky-1.5.jar");
+    assert_eq!(chunky.name.as_deref(), Some("Chunky"));
+    assert_eq!(chunky.version.as_deref(), Some("1.5.123"));
+    assert_eq!(chunky.side, Some(Side::Server));
+    assert!(p.mods.is_empty());
+    assert_eq!(p.players.len(), 1);
+    assert!(r.warnings.iter().any(|w| w.contains("plugins/odd.jar")));
 }

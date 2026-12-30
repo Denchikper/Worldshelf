@@ -48,6 +48,8 @@ runs/<slug>/                рабочие копии для запуска
     "side": "client | server | both",
     "modrinth": { "project": "…", "version": "…" }
   }],
+  "plugins": [{ "file": "plugins/Chunky.jar", "name": "Chunky", "version": "1.5.123",
+                "sha1": "…", "sha512": "…", "side": "server" }],
   "edited": ["java"]
 }
 ```
@@ -63,6 +65,7 @@ runs/<slug>/                рабочие копии для запуска
 | Java | по версии MC: ≤1.16 → 8, 1.17 → 16, ≤1.20.4 → 17, дальше 21 |
 | Моды | `mods/*.jar`: `fabric.mod.json`, `quilt.mod.json`, `META-INF/mods.toml`, `META-INF/neoforge.mods.toml`, `mcmod.info`; sha1 + sha512 |
 | Сторона мода | Fabric `environment`, затем Modrinth |
+| Плагины | `plugins/*.jar`: `plugin.yml` / `paper-plugin.yml`, всегда server; Modrinth тоже |
 | Игроки | `usercache.json`, `whitelist.json`, `ops.json`, `world/playerdata` |
 | Годы | `LastPlayed` в `level.dat`, даты в `logs/`, mtime |
 

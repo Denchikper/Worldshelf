@@ -216,3 +216,23 @@ fn project_lookup_failure_warns_and_keeps_version_match() {
     });
     assert_eq!(passport, expected);
 }
+
+#[test]
+fn plugins_are_identified_and_respect_edited() {
+    let mut api = FakeApi::default();
+    api.add_match("plug", "unsupported", "required");
+    let mut passport = passport_with_mods(&[]);
+    passport.plugins = passport_with_mods(&["plug"]).mods;
+    passport.plugins[0].side = Some(Side::Server);
+    assert!(identify(&mut passport, &api).is_empty());
+    let plugin = &passport.plugins[0];
+    assert_eq!(plugin.name.as_deref(), Some("Title plug"));
+    assert_eq!(plugin.side, Some(Side::Server));
+    assert!(plugin.modrinth.is_some());
+
+    let mut passport = passport_with_mods(&[]);
+    passport.plugins = passport_with_mods(&["plug"]).mods;
+    passport.edited = vec!["plugins".into()];
+    identify(&mut passport, &FakeApi::default());
+    assert!(passport.plugins[0].modrinth.is_none());
+}
