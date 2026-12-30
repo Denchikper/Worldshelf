@@ -13,6 +13,8 @@ use std::{
 };
 use zip::ZipArchive;
 
+pub mod modrinth;
+
 fn schema() -> u8 {
     1
 }
