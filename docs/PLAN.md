@@ -20,8 +20,10 @@ assets/worldshelf-icon.png
 ```
 archive/
   index.sqlite              удаляемый, пересобирается из папок
+  .tmp/                     временная распаковка zip
   servers/<slug>/
     server.json             паспорт
+    files.json              пути, размеры и SHA-256 файлов сервера
     server/                 jar, mods/, config/, world/ …
     client/                 клиентская часть
     screenshots/, cover.png
@@ -48,7 +50,7 @@ runs/<slug>/                рабочие копии для запуска
     "side": "client | server | both",
     "modrinth": { "project": "…", "version": "…" }
   }],
-  "plugins": [{ "file": "plugins/Chunky.jar", "name": "Chunky", "version": "1.5.123",
+  "plugins": [{ "file": "server/plugins/Chunky.jar", "name": "Chunky", "version": "1.5.123",
                 "sha1": "…", "sha512": "…", "side": "server" }],
   "edited": ["java"]
 }
