@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worldshelf — роадмап</title>
+<meta name="description" content="Worldshelf — личный архив серверов Minecraft. План работ и статус этапов.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0F1638;
+    --card: #1A2350;
+    --card-hi: #212C5E;
+    --amber: #FFB938;
+    --wood: #B8672E;
+    --wood-dark: #8A4A1F;
+    --ok: #7CBF3A;
+    --link: #35B7E8;
+    --text: #F1F0EA;
+    --muted: #9BA3C7;
+    --line: rgba(155, 163, 199, 0.18);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 420px at 50% -120px, rgba(255, 185, 56, 0.13), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font: 16px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+
+  header { padding: 56px 0 0; text-align: center; }
+  header img {
+    width: 96px; height: 96px; border-radius: 22px;
+    box-shadow: 0 12px 40px rgba(255, 185, 56, 0.18);
+  }
+  h1 { font-size: 40px; line-height: 1.1; margin: 20px 0 10px; letter-spacing: -0.02em; }
+  .lead { color: var(--muted); font-size: 18px; max-width: 520px; margin: 0 auto; }
+  .shelf {
+    height: 14px; margin: 40px 0 0; border-radius: 4px;
+    background: linear-gradient(var(--wood), var(--wood-dark));
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .principles {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+    margin: 32px 0 0; padding: 0; list-style: none;
+  }
+  .principles li {
+    background: var(--card); border-radius: var(--radius);
+    padding: 14px 16px; font-size: 15px; color: var(--muted);
+  }
+  .principles b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+
+  h2 { font-size: 22px; margin: 56px 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: 15px; }
+
+  .progress {
+    display: flex; align-items: center; gap: 12px;
+    color: var(--muted); font-size: 14px; margin-bottom: 24px;
+  }
+  .bar { flex: 1; height: 8px; background: var(--card); border-radius: 99px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
+
+  ol.stages { list-style: none; margin: 0; padding: 0; position: relative; }
+  ol.stages::before {
+    content: ""; position: absolute; left: 17px; top: 8px; bottom: 8px;
+    width: 2px; background: var(--line);
+  }
+  .stage { position: relative; padding-left: 52px; margin-bottom: 14px; }
+  .dot {
+    position: absolute; left: 4px; top: 18px; width: 28px; height: 28px;
+    border-radius: 50%; display: grid; place-items: center;
+    font-size: 13px; font-weight: 700; background: var(--bg);
+    border: 2px solid var(--line); color: var(--muted);
+  }
+  .card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 16px 18px; border: 1px solid transparent;
+  }
+  .card h3 { margin: 0; font-size: 17px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .card p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+  .tag {
+    font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 99px;
+    background: rgba(155, 163, 199, 0.14); color: var(--muted);
+  }
+
+  .done .dot { background: var(--ok); border-color: var(--ok); color: var(--bg); }
+  .done .tag { background: rgba(124, 191, 58, 0.16); color: var(--ok); }
+
+  .now .dot { background: var(--amber); border-color: var(--amber); color: var(--bg); box-shadow: 0 0 0 6px rgba(255, 185, 56, 0.16); }
+  .now .card { border-color: rgba(255, 185, 56, 0.55); background: var(--card-hi); }
+  .now .tag { background: rgba(255, 185, 56, 0.16); color: var(--amber); }
+
+  .later .card h3 { color: var(--text); }
+
+  .ideas { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .ideas li {
+    border: 1px dashed var(--line); color: var(--muted);
+    border-radius: 99px; padding: 6px 14px; font-size: 14px;
+  }
+
+  footer { color: var(--muted); font-size: 14px; padding: 56px 0 40px; text-align: center; }
+
+  @media (max-width: 560px) {
+    header { padding-top: 40px; }
+    h1 { font-size: 32px; }
+    .lead { font-size: 16px; }
+    .principles { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="icon.png" alt="" width="96" height="96">
+    <h1>Worldshelf</h1>
+    <p class="lead">Личный архив серверов Minecraft, в которые играли с друзьями. Сервер можно сохранить, полистать и снова запустить.</p>
+    <div class="shelf" aria-hidden="true"></div>
+  </header>
+
+  <ul class="principles">
+    <li><b>Каждый сервер в своей папке</b>Паспорт, мир, моды, конфиги и скриншоты лежат вместе.</li>
+    <li><b>Оригиналы не трогаем</b>Импорт копирует, запуск идёт на копии мира.</li>
+    <li><b>Работает без сети</b>Modrinth помогает опознать моды, но не обязателен.</li>
+    <li><b>Портативно</b>Без установки, Windows и macOS. Индекс пересобирается из папок.</li>
+  </ul>
+
+  <h2>Роадмап первой версии</h2>
+  <p class="sub">Rust-ядро, интерфейс на Tauri 2 + React.</p>
+
+  <div class="progress" aria-label="Готово 2 этапа из 7">
+    <div class="bar"><span style="width: 28.6%"></span></div>
+    <span>2 из 7</span>
+  </div>
+
+  <ol class="stages">
+    <li class="stage done">
+      <span class="dot" aria-hidden="true">✓</span>
+      <div class="card">
+        <h3>Паспорт сервера <span class="tag">готово</span></h3>
+        <p>Автосбор из папки: версия Minecraft и Java, загрузчик (Fabric, Forge, NeoForge, Quilt, Paper), моды и плагины с хешами, игроки, годы.</p>
+      </div>
+    </li>
+    <li class="stage done">
+      <span class="dot" aria-hidden="true">✓</span>
+      <div class="card">
+        <h3>Опознание модов через Modrinth <span class="tag">готово</span></h3>
+        <p>Названия, версии и сторона (клиент / сервер) по хешам файлов. Без сети паспорт тоже собирается.</p>
+      </div>
+    </li>
+    <li class="stage now">
+      <span class="dot" aria-hidden="true">3</span>
+      <div class="card">
+        <h3>Импорт в архив <span class="tag">в работе</span></h3>
+        <p>Из папки или zip, с защитой от выхода путей за пределы архива и проверкой места. Хеши всех файлов, индекс SQLite.</p>
+      </div>
+    </li>
+    <li class="stage later">
+      <span class="dot" aria-hidden="true">4</span>
+      <div class="card">
+        <h3>Полка <span class="tag">дальше</span></h3>
+        <p>Карточки серверов на полках, страница сервера, правка паспорта, заметки и скриншоты.</p>
+      </div>
+    </li>
+    <li class="stage later">
+      <span class="dot" aria-hidden="true">5</span>
+      <div class="card">
+        <h3>Запуск <span class="tag">дальше</span></h3>
+        <p>Нужная Java: найти установленную или предложить скачать. Согласие с EULA, запуск на копии мира.</p>
+      </div>
+    </li>
+    <li class="stage later">
+      <span class="dot" aria-hidden="true">6</span>
+      <div class="card">
+        <h3>Клиент и экспорты <span class="tag">дальше</span></h3>
+        <p>Клиентская часть сервера. Полный экспорт (в том числе для хостинга) и чистый для друзей: только по белому списку, без личных данных.</p>
+      </div>
+    </li>
+    <li class="stage later">
+      <span class="dot" aria-hidden="true">7</span>
+      <div class="card">
+        <h3>Резервная копия архива <span class="tag">дальше</span></h3>
+        <p>Экспорт всего архива в любую папку с проверкой свободного места, лимита FAT32 и хешей.</p>
+      </div>
+    </li>
+  </ol>
+
+  <h2>Идеи на потом</h2>
+  <p class="sub">Не входят в первую версию.</p>
+  <ul class="ideas">
+    <li>Пробный запуск при архивации</li>
+    <li>Сборки PolyMC / Prism из паспорта</li>
+    <li>FTP</li>
+    <li>BlueMap</li>
+    <li>Свой сервер</li>
+    <li>Поиск</li>
+  </ul>
+
+  <footer>
+    <a href="https://github.com/Denchikper/Worldshelf">Исходный код на GitHub</a>
+  </footer>
+</div>
+</body>
+</html>
