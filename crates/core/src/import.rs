@@ -246,6 +246,10 @@ fn extract_zip(source: &Path, archive: &Path, warnings: &mut Vec<String>) -> Res
             warnings.push(format!("Skipped ZIP symlink: {name}"));
             continue;
         }
+        // macOS Finder adds AppleDouble metadata that is not part of the server.
+        if name.starts_with("__MACOSX/") {
+            continue;
+        }
         let path = extracted.path().join(components.collect::<PathBuf>());
         let mtime = entry.last_modified().and_then(|date| {
             let utc = chrono::NaiveDate::from_ymd_opt(

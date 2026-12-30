@@ -138,6 +138,7 @@ fn imports_zip_with_or_without_wrapper() {
             &[
                 (&format!("{prefix}server.properties"), "level-name=world"),
                 (&format!("{prefix}logs/latest.log"), "hello"),
+                ("__MACOSX/._server.properties", "junk"),
             ],
         );
         let before = fs::read(&source).unwrap();
@@ -148,6 +149,7 @@ fn imports_zip_with_or_without_wrapper() {
         let copied = archive.join("servers/World/server");
         assert!(copied.join("server.properties").is_file());
         assert_eq!(fs::read(copied.join("logs/latest.log")).unwrap(), b"hello");
+        assert!(!copied.join("__MACOSX").exists());
         assert_eq!(fs::read(source).unwrap(), before);
         assert!(empty(&archive.join(".tmp")));
     }
