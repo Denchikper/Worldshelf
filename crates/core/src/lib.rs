@@ -156,8 +156,11 @@ fn version_in(s: &str) -> Option<String> {
 }
 fn java_version(v: &str) -> Option<u8> {
     let mut parts = v.split('.').map(str::parse::<u32>);
-    if parts.next()?.ok()? != 1 {
-        return None;
+    match parts.next()?.ok()? {
+        1 => {}
+        // Year-based versions (26.1 and later) require Java 25.
+        26.. => return Some(25),
+        _ => return None,
     }
     let minor = parts.next()?.ok()?;
     let patch = parts.next().and_then(Result::ok).unwrap_or(0);
@@ -238,6 +241,17 @@ fn loader(root: &Path, jars: &[PathBuf]) -> Option<Loader> {
         version: None,
     })
 }
+fn manifest_version(zip: &mut ZipArchive<File>) -> Option<String> {
+    let mut data = String::new();
+    zip.by_name("META-INF/MANIFEST.MF")
+        .ok()?
+        .read_to_string(&mut data)
+        .ok()?;
+    data.lines()
+        .find_map(|l| l.strip_prefix("Implementation-Version:"))
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty())
+}
 fn metadata(path: &Path, m: &mut Mod) -> Result<bool> {
     let mut zip = ZipArchive::new(File::open(path)?)?;
     for file in [
@@ -278,6 +292,11 @@ fn metadata(path: &Path, m: &mut Mod) -> Result<bool> {
         m.name = get(&["name", "displayName"])
             .or_else(|| obj["metadata"]["name"].as_str().map(str::to_owned));
         m.version = get(&["version"]);
+        // Forge mods often ship `version = "${file.jarVersion}"`; the real value is in the manifest.
+        if m.version.as_deref().is_some_and(|v| v.contains("${")) {
+            drop(entry);
+            m.version = manifest_version(&mut zip);
+        }
         if file == "fabric.mod.json" {
             m.side = match obj["environment"].as_str() {
                 Some("client") => Some(Side::Client),

@@ -108,9 +108,23 @@ fn forge_metadata() {
             "[[mods]]\nmodId = 'example'\ndisplayName = 'Example'\nversion = '2'\n",
         )],
     );
+    jar(
+        &t.path().join("mods/b.jar"),
+        &[
+            (
+                "META-INF/mods.toml",
+                "[[mods]]\nmodId = 'placeholder'\nversion = '${file.jarVersion}'\n",
+            ),
+            (
+                "META-INF/MANIFEST.MF",
+                "Manifest-Version: 1.0\r\nImplementation-Version: 3.4.5\r\n",
+            ),
+        ],
+    );
     let p = scan(t.path()).unwrap().passport;
     assert_eq!(p.loader.unwrap().version.as_deref(), Some("47.2.0"));
     assert_eq!(p.mods[0].id.as_deref(), Some("example"));
+    assert_eq!(p.mods[1].version.as_deref(), Some("3.4.5"));
 }
 #[test]
 fn fallbacks_and_java() {
@@ -137,6 +151,12 @@ fn fallbacks_and_java() {
         scan(t.path()).unwrap().passport.minecraft.as_deref(),
         Some("1.19.2")
     );
+    let t = tempdir().unwrap();
+    jar(
+        &t.path().join("server.jar"),
+        &[("version.json", r#"{"name":"26.1"}"#)],
+    );
+    assert_eq!(scan(t.path()).unwrap().passport.java, Some(25));
 }
 #[test]
 fn players_deduplicate() {
