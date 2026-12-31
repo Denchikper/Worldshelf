@@ -90,3 +90,21 @@ export function chooseScreenshot(title = 'Выберите скриншот') {
 export function errorMessage(error: unknown, fallback: string) {
   return typeof error === 'string' ? error : error instanceof Error ? error.message : fallback
 }
+
+export type LaunchInfo = { java: number; installed: boolean; launchers: string[]; directory: string }
+
+export function inspectLaunch(slug: string) {
+  return invoke<LaunchInfo>('inspect_launch', { payload: { slug } })
+}
+
+export function launchServer(slug: string, launcher: string, eula: boolean, download: boolean) {
+  return invoke<void>('launch_server', { payload: { slug, launcher, eula, download } })
+}
+
+export function serverRunning() {
+  return invoke<boolean>('server_running')
+}
+
+export function stopServer() {
+  return invoke<void>('stop_server')
+}

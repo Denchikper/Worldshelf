@@ -210,3 +210,7 @@ dialog:has(.cover-dialog) { width: min(546px, calc(100% - 28px)); }
 .cover-gallery button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--gold); }
 .cover-dialog .ghost { margin-left: auto; }
 .cover-dialog .ghost[aria-pressed=true] { color: var(--gold); }
+
+.launch-path { overflow-wrap: anywhere; }
+.form a { color: var(--gold); }
+.form select { min-width: 0; color: inherit; background: #0b1230; border: 1px solid var(--line); padding: 8px; border-radius: 8px; }

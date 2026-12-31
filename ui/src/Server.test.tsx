@@ -54,3 +54,22 @@ test('сохраняет введённую заметку в форме при 
     payload: { slug: 'snow', edit: expect.objectContaining({ notes: 'Не потерять' }) },
   })
 })
+
+test('требует согласия с EULA и отдельного разрешения на загрузку Java', async () => {
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === 'inspect_launch') return { java: 17, installed: false, launchers: ['server.jar'], directory: 'runs/snow' }
+    if (command === 'get_server') return detail
+  })
+  render(<Server slug="snow" onBack={vi.fn()} onSaved={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Запустить' }))
+  const start = await screen.findByRole('button', { name: 'Запустить сервер' })
+  expect(start).toBeDisabled()
+  fireEvent.click(screen.getByLabelText(/Я принимаю/))
+  expect(start).toBeDisabled()
+  fireEvent.click(screen.getByLabelText(/Скачать Temurin/))
+  fireEvent.click(start)
+  expect(await screen.findByRole('button', { name: 'Остановить сервер' })).toBeEnabled()
+  expect(invoke).toHaveBeenCalledWith('launch_server', {
+    payload: { slug: 'snow', launcher: 'server.jar', eula: true, download: true },
+  })
+})

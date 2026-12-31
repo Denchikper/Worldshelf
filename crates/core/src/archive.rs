@@ -86,7 +86,7 @@ fn validate_name(name: &str) -> Result<()> {
 }
 
 // The parent is canonical. Check both the directory entry and its resolved path.
-fn child(parent: &Path, name: &str, directory: bool) -> Result<Option<PathBuf>> {
+pub(crate) fn child(parent: &Path, name: &str, directory: bool) -> Result<Option<PathBuf>> {
     validate_name(name)?;
     let path = parent.join(name);
     let kind = match fs::symlink_metadata(&path) {
@@ -110,7 +110,7 @@ fn child(parent: &Path, name: &str, directory: bool) -> Result<Option<PathBuf>> 
     Ok(Some(resolved))
 }
 
-fn server_dir(root: &Path, slug: &str) -> Result<PathBuf> {
+pub(crate) fn server_dir(root: &Path, slug: &str) -> Result<PathBuf> {
     validate_name(slug)?;
     ensure!(!slug.starts_with('.'), "Недопустимое имя каталога сервера");
     let root = root.canonicalize().context("Не удалось открыть архив")?;

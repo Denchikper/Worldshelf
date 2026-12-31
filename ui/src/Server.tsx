@@ -5,6 +5,7 @@ import { CoverDialog } from './CoverDialog'
 import { countFiles, countMods, countPlayers, countPlugins, formatLoader, formatSize, formatYears } from './format'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
+import { Launch } from './Launch'
 import { PassportForm, type PassportSection } from './PassportForm'
 
 const sides: Record<Side | 'unknown', string> = {
@@ -218,11 +219,11 @@ export function Server({ slug, onBack, onSaved }: { slug: string; onBack: () => 
             <span>{formatSize(bytes)}</span>
           </div>
           <div className="actions">
-            <button className="primary" disabled><Icon name="play" /> Запустить</button>
+            <Launch slug={slug} />
             <button disabled><Icon name="export" /> Экспорт</button>
             <button className="ghost" onClick={() => setEditor('passport')}>Править паспорт</button>
           </div>
-          <p className="coming muted">Запуск, клиент и экспорт появятся на этапах 5–7.</p>
+          <p className="coming muted">Клиент и экспорт появятся на этапах 6–7.</p>
         </div>
       </section>
       <div className="tabs detail-tabs" role="tablist" aria-label="Разделы сервера">

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use worldshelf_core::{
     archive::{self, Detail, Edit, Entry, ServerList},
     import::{self, ImportOptions},
+    launch,
     modrinth::{HttpModrinth, ModrinthApi},
 };
 
@@ -189,10 +190,93 @@ async fn set_cover(payload: CoverChoice) -> Result<Entry, String> {
     .await
 }
 
+#[derive(Deserialize)]
+struct Launch {
+    slug: String,
+    launcher: String,
+    eula: bool,
+    download: bool,
+}
+
+type Process = std::sync::Arc<std::sync::Mutex<Option<std::process::Child>>>;
+
+#[tauri::command]
+async fn inspect_launch(payload: Slug) -> Result<launch::LaunchInfo, String> {
+    archive_operation(
+        "Не удалось подготовить запуск",
+        move |root| launch::inspect(root, &payload.slug),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn launch_server(payload: Launch, state: tauri::State<'_, Process>) -> Result<(), String> {
+    let process = state.inner().clone();
+    archive_operation(
+        "Не удалось запустить сервер",
+        move |root| {
+            let mut current = process
+                .try_lock()
+                .map_err(|_| anyhow::anyhow!("Идёт запуск"))?;
+            anyhow::ensure!(current.is_none(), "Сервер уже запущен");
+            *current = Some(launch::start(
+                root,
+                &payload.slug,
+                &payload.launcher,
+                payload.eula,
+                payload.download,
+            )?);
+            Ok(())
+        },
+    )
+    .await
+}
+
+#[tauri::command]
+fn server_running(state: tauri::State<'_, Process>) -> Result<bool, String> {
+    let mut current = state.try_lock().map_err(|_| "Идёт запуск")?;
+    let Some(child) = current.as_mut() else {
+        return Ok(false);
+    };
+    let Some(status) = child.try_wait().map_err(|e| e.to_string())? else {
+        return Ok(true);
+    };
+    *current = None;
+    if !status.success() {
+        return Err(format!(
+            "Сервер завершился с ошибкой ({status}). Подробности в worldshelf.log"
+        ));
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+fn stop_server(state: tauri::State<'_, Process>) -> Result<(), String> {
+    use std::io::Write;
+    let mut current = state.try_lock().map_err(|_| "Идёт запуск")?;
+    if let Some(stdin) = current.as_mut().and_then(|child| child.stdin.as_mut()) {
+        stdin.write_all(b"stop\n").map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 pub fn run() {
+    let process = Process::default();
     tauri::Builder::default()
+        .manage(process.clone())
+        .on_window_event(move |_, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if process.try_lock().map_or(true, |current| current.is_some()) {
+                    api.prevent_close();
+                }
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            inspect_launch,
+            launch_server,
+            server_running,
+            stop_server,
             list_servers,
             get_server,
             import_server,
