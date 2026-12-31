@@ -1,14 +1,17 @@
 use crate::{index, Loader, Passport, Player, Years};
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{ensure, Context, Result};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use image::{ImageFormat, ImageReader};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     fs::{self, File},
-    io::{BufReader, ErrorKind},
+    io::{BufReader, Cursor, ErrorKind, Write},
     path::{Path, PathBuf},
     sync::Mutex,
 };
 use tempfile::NamedTempFile;
+use uuid::Uuid;
 
 #[derive(Debug, Serialize)]
 pub struct Entry {
@@ -68,7 +71,12 @@ static PASSPORT_WRITE: Mutex<()> = Mutex::new(());
 
 fn validate_name(name: &str) -> Result<()> {
     ensure!(
-        !name.is_empty() && !matches!(name, "." | "..") && !name.contains(['/', '\\', ':', '\0']),
+        !name.is_empty()
+            && !matches!(name, "." | "..")
+            && !name.ends_with(['.', ' '])
+            && !name
+                .chars()
+                .any(|ch| ch.is_control() || r#"<>:"/\|?*"#.contains(ch)),
         "Недопустимый компонент пути: {name}"
     );
     Ok(())
@@ -174,7 +182,7 @@ fn screenshots(dir: &Path) -> Result<Vec<String>> {
         let item = item?;
         if item.file_type()?.is_file() {
             if let Some(name) = item.file_name().to_str() {
-                if child(&folder, name, false).ok().flatten().is_some() {
+                if screenshot_format(Path::new(name)).is_ok() {
                     names.push(name.into());
                 }
             }
@@ -288,11 +296,78 @@ pub fn set_favorite(root: &Path, slug: &str, favorite: bool) -> Result<Entry> {
     let dir = server_dir(root, slug)?;
     let path = passport_path(&dir)?;
     let mut value: Value = read_json(&path)?;
-    if !value.is_object() {
-        bail!("Неверный формат паспорта");
-    }
+    let mut stored: StoredPassport =
+        serde_json::from_value(value.clone()).context("Не удалось прочитать паспорт")?;
     value["favorite"] = Value::Bool(favorite);
-    let result = entry(slug, serde_json::from_value(value.clone())?, &files(&dir)?);
+    stored.favorite = favorite;
+    let result = entry(slug, stored, &files(&dir)?);
     persist(root, slug, &path, &value, &result.passport)?;
     Ok(result)
+}
+
+fn screenshot_format(path: &Path) -> Result<ImageFormat> {
+    let ext = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default();
+    if ext.eq_ignore_ascii_case("png") {
+        Ok(ImageFormat::Png)
+    } else if ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg") {
+        Ok(ImageFormat::Jpeg)
+    } else {
+        anyhow::bail!("Выберите изображение PNG или JPEG")
+    }
+}
+
+fn read_image(path: &Path, format: ImageFormat) -> Result<Vec<u8>> {
+    let data = fs::read(path).context("Не удалось прочитать изображение")?;
+    ImageReader::with_format(Cursor::new(&data), format)
+        .decode()
+        .context("Файл не является корректным изображением выбранного формата")?;
+    Ok(data)
+}
+
+pub fn add_screenshot(root: &Path, slug: &str, source: &Path) -> Result<String> {
+    let dir = server_dir(root, slug)?;
+    let format = screenshot_format(source)?;
+    ensure!(
+        fs::symlink_metadata(source)
+            .context("Не удалось открыть выбранное изображение")?
+            .is_file(),
+        "Выберите обычный файл изображения"
+    );
+    let data = read_image(source, format)?;
+
+    match fs::create_dir(dir.join("screenshots")) {
+        Ok(()) => {}
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error).context("Не удалось создать каталог скриншотов"),
+    }
+    let folder = child(&dir, "screenshots", true)?.context("Каталог скриншотов не найден")?;
+    let ext = if format == ImageFormat::Png {
+        "png"
+    } else {
+        "jpg"
+    };
+    let name = format!("{}.{ext}", Uuid::new_v4());
+    let mut temp = NamedTempFile::new_in(&folder).context("Не удалось создать скриншот")?;
+    temp.write_all(&data)
+        .context("Не удалось записать скриншот")?;
+    temp.persist_noclobber(folder.join(&name))
+        .context("Не удалось сохранить скриншот")?;
+    Ok(name)
+}
+
+pub fn read_screenshot(root: &Path, slug: &str, name: &str) -> Result<String> {
+    validate_name(name)?;
+    let format = screenshot_format(Path::new(name))?;
+    let dir = server_dir(root, slug)?;
+    let folder = child(&dir, "screenshots", true)?.context("Каталог скриншотов не найден")?;
+    let path = child(&folder, name, false)?.context("Скриншот не найден")?;
+    let data = read_image(&path, format)?;
+    Ok(format!(
+        "data:{};base64,{}",
+        format.to_mime_type(),
+        STANDARD.encode(data)
+    ))
 }

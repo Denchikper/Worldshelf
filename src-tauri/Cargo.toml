@@ -1,0 +1,17 @@
+[package]
+name = "worldshelf-desktop"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+tauri = "2"
+tauri-plugin-dialog = "2"
+worldshelf-core = { path = "../crates/core" }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

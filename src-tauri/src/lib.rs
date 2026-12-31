@@ -1,0 +1,169 @@
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use worldshelf_core::{
+    archive::{self, Detail, Edit, Entry, ServerList},
+    import::{self, ImportOptions},
+    modrinth::{HttpModrinth, ModrinthApi},
+};
+
+#[derive(Deserialize)]
+struct Slug {
+    slug: String,
+}
+
+#[derive(Deserialize)]
+struct Import {
+    source: PathBuf,
+    name: Option<String>,
+    modrinth: bool,
+}
+
+#[derive(Serialize)]
+struct Imported {
+    slug: String,
+    warnings: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Save {
+    slug: String,
+    edit: Edit,
+}
+
+#[derive(Deserialize)]
+struct Favorite {
+    slug: String,
+    favorite: bool,
+}
+
+#[derive(Deserialize)]
+struct AddScreenshot {
+    slug: String,
+    source: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct ReadScreenshot {
+    slug: String,
+    name: String,
+}
+
+fn archive_root() -> Result<PathBuf> {
+    if let Some(path) = std::env::var_os("WORLDSHELF_ARCHIVE").filter(|path| !path.is_empty()) {
+        return Ok(PathBuf::from(path));
+    }
+    let exe = std::env::current_exe().context("Не удалось определить путь к программе")?;
+    let dir = exe.parent().context("Не найден каталог программы")?;
+    // In a macOS application bundle, keep the archive beside the .app.
+    let dir = match dir.ancestors().nth(2) {
+        Some(bundle)
+            if cfg!(target_os = "macos")
+                && dir.ends_with("Contents/MacOS")
+                && bundle.extension().is_some_and(|ext| ext == "app") =>
+        {
+            bundle.parent().context("Не найден каталог программы")?
+        }
+        _ => dir,
+    };
+    Ok(dir.join("archive"))
+}
+
+async fn archive_operation<T: Send + 'static>(
+    operation: &'static str,
+    run: impl FnOnce(&Path) -> Result<T> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || run(&archive_root()?))
+        .await
+        .map_err(|error| format!("{operation}: {error}"))?
+        .map_err(|error| format!("{operation}: {error:#}"))
+}
+
+#[tauri::command]
+async fn list_servers() -> Result<ServerList, String> {
+    archive_operation("Не удалось загрузить архив", archive::list_servers).await
+}
+
+#[tauri::command]
+async fn get_server(payload: Slug) -> Result<Detail, String> {
+    archive_operation(
+        "Не удалось открыть сервер",
+        move |root| archive::get_server(root, &payload.slug),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn import_server(payload: Import) -> Result<Imported, String> {
+    archive_operation(
+        "Не удалось импортировать сервер",
+        move |root| {
+            let api = payload.modrinth.then(HttpModrinth::default);
+            let options = ImportOptions {
+                name: payload
+                    .name
+                    .map(|name| name.trim().to_owned())
+                    .filter(|name| !name.is_empty()),
+                modrinth: api.as_ref().map(|api| api as &dyn ModrinthApi),
+            };
+            let report = import::import(&payload.source, root, &options)?;
+            Ok(Imported {
+                slug: report.slug,
+                warnings: report.warnings,
+            })
+        },
+    )
+    .await
+}
+
+#[tauri::command]
+async fn save_server(payload: Save) -> Result<Detail, String> {
+    archive_operation(
+        "Ошибка сохранения сервера",
+        move |root| archive::save_server(root, &payload.slug, payload.edit),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn set_favorite(payload: Favorite) -> Result<Entry, String> {
+    archive_operation(
+        "Не удалось изменить избранное",
+        move |root| archive::set_favorite(root, &payload.slug, payload.favorite),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn add_screenshot(payload: AddScreenshot) -> Result<String, String> {
+    archive_operation(
+        "Не удалось добавить скриншот",
+        move |root| archive::add_screenshot(root, &payload.slug, &payload.source),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn read_screenshot(payload: ReadScreenshot) -> Result<String, String> {
+    archive_operation(
+        "Не удалось открыть скриншот",
+        move |root| archive::read_screenshot(root, &payload.slug, &payload.name),
+    )
+    .await
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            list_servers,
+            get_server,
+            import_server,
+            save_server,
+            set_favorite,
+            add_screenshot,
+            read_screenshot,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Не удалось запустить Worldshelf");
+}

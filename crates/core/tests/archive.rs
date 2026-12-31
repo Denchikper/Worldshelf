@@ -122,3 +122,75 @@ fn reports_when_only_the_index_update_fails() {
         "Updated"
     );
 }
+
+#[test]
+fn copies_selected_png_under_unique_names() {
+    use worldshelf_core::archive::{add_screenshot, read_screenshot};
+
+    let root = tempdir().unwrap();
+    let dir = fixture(root.path(), "valid", json!({"name": "Valid"}));
+    let source = tempdir().unwrap();
+    let png = source.path().join("chosen.PNG");
+    fs::write(&png, include_bytes!("../../../assets/worldshelf-icon.png")).unwrap();
+    let first = add_screenshot(root.path(), "valid", &png).unwrap();
+    let second = add_screenshot(root.path(), "valid", &png).unwrap();
+    assert_ne!(first, second);
+    let png_data = fs::read(&png).unwrap();
+    assert_eq!(
+        fs::read(dir.join("screenshots").join(&first)).unwrap(),
+        png_data
+    );
+    let url = read_screenshot(root.path(), "valid", &first).unwrap();
+    assert!(url.starts_with("data:image/png;base64,"));
+    assert_eq!(
+        get_server(root.path(), "valid").unwrap().screenshots.len(),
+        2
+    );
+    assert!(read_screenshot(root.path(), "valid", "../server.json").is_err());
+
+    let fake = source.path().join("fake.png");
+    fs::write(&fake, &png_data[..8]).unwrap();
+    assert!(add_screenshot(root.path(), "valid", &fake).is_err());
+    let wrong = source.path().join("wrong.jpg");
+    fs::write(&wrong, png_data).unwrap();
+    assert!(add_screenshot(root.path(), "valid", &wrong).is_err());
+
+    let jpeg = source.path().join("chosen.jpeg");
+    image::RgbImage::new(1, 1).save(&jpeg).unwrap();
+    let name = add_screenshot(root.path(), "valid", &jpeg).unwrap();
+    assert!(read_screenshot(root.path(), "valid", &name)
+        .unwrap()
+        .starts_with("data:image/jpeg;base64,"));
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_archive_symlinks_for_screenshots_and_passports() {
+    use std::os::unix::fs::symlink;
+    use worldshelf_core::archive::{add_screenshot, read_screenshot};
+
+    let root = tempdir().unwrap();
+    let outside = tempdir().unwrap();
+    let dir = fixture(root.path(), "valid", json!({"name": "Valid"}));
+    let outside_server = fixture(outside.path(), "outside", json!({"name": "Outside"}));
+    let png = outside.path().join("example.png");
+    fs::write(&png, include_bytes!("../../../assets/worldshelf-icon.png")).unwrap();
+
+    symlink(&outside_server, root.path().join("servers/linked")).unwrap();
+    assert!(get_server(root.path(), "linked").is_err());
+    assert!(add_screenshot(root.path(), "linked", &png).is_err());
+    assert!(!outside_server.join("screenshots").exists());
+
+    symlink(outside.path(), dir.join("screenshots")).unwrap();
+    assert!(add_screenshot(root.path(), "valid", &png).is_err());
+    assert!(read_screenshot(root.path(), "valid", "example.png").is_err());
+    fs::remove_file(dir.join("screenshots")).unwrap();
+    fs::create_dir(dir.join("screenshots")).unwrap();
+    symlink(&png, dir.join("screenshots/example.png")).unwrap();
+    assert!(read_screenshot(root.path(), "valid", "example.png").is_err());
+
+    fs::remove_file(dir.join("server.json")).unwrap();
+    symlink(outside_server.join("server.json"), dir.join("server.json")).unwrap();
+    assert!(get_server(root.path(), "valid").is_err());
+    assert!(set_favorite(root.path(), "valid", true).is_err());
+}
