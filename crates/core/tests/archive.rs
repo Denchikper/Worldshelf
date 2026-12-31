@@ -194,3 +194,45 @@ fn rejects_archive_symlinks_for_screenshots_and_passports() {
     assert!(get_server(root.path(), "valid").is_err());
     assert!(set_favorite(root.path(), "valid", true).is_err());
 }
+
+#[test]
+fn cover_survives_reload_and_invalid_replacements() {
+    use worldshelf_core::archive::{preview_cover, set_cover};
+    let root = tempdir().unwrap();
+    let dir = fixture(root.path(), "snow", json!({"name":"Snow","favorite":true}));
+    let choose = |preset, source| set_cover(root.path(), "snow", preset, source);
+    let photo = root.path().join("photo.jpg");
+    image::RgbImage::new(1200, 900).save(&photo).unwrap();
+    let original = fs::read(&photo).unwrap();
+    choose(Some("sunset"), None).unwrap();
+    assert_eq!(
+        list_servers(root.path()).unwrap().servers[0]
+            .cover
+            .as_deref(),
+        Some("sunset")
+    );
+    let preview = preview_cover(&photo).unwrap();
+    assert!(preview.starts_with("data:image/png;base64,"));
+    assert_eq!(
+        choose(None, Some(&photo)).unwrap().cover,
+        Some(preview.clone())
+    );
+    assert_eq!(fs::read(&photo).unwrap(), original);
+    assert!(dir.join("cover.png").is_file());
+    assert!(choose(Some("../x"), None).is_err());
+    assert!(choose(Some("snow"), Some(&photo)).is_err());
+    fs::write(&photo, b"broken").unwrap();
+    assert!(choose(None, Some(&photo)).is_err());
+    let saved = get_server(root.path(), "snow").unwrap();
+    assert!(saved.entry.favorite);
+    assert_eq!(saved.entry.cover, Some(preview));
+    assert!(saved.screenshots.is_empty());
+    choose(Some("forest"), None).unwrap();
+    assert!(!dir.join("cover.png").exists());
+    choose(None, None).unwrap();
+    assert!(get_server(root.path(), "snow")
+        .unwrap()
+        .entry
+        .cover
+        .is_none());
+}

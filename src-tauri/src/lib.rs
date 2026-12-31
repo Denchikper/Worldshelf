@@ -152,6 +152,43 @@ async fn read_screenshot(payload: ReadScreenshot) -> Result<String, String> {
     .await
 }
 
+#[derive(Deserialize)]
+struct CoverChoice {
+    slug: String,
+    preset: Option<String>,
+    source: Option<PathBuf>,
+}
+
+#[derive(Deserialize)]
+struct CoverPreview {
+    source: PathBuf,
+}
+
+#[tauri::command]
+async fn preview_cover(payload: CoverPreview) -> Result<String, String> {
+    archive_operation(
+        "Не удалось показать обложку",
+        move |_| archive::preview_cover(&payload.source),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn set_cover(payload: CoverChoice) -> Result<Entry, String> {
+    archive_operation(
+        "Не удалось сохранить обложку",
+        move |root| {
+            archive::set_cover(
+                root,
+                &payload.slug,
+                payload.preset.as_deref(),
+                payload.source.as_deref(),
+            )
+        },
+    )
+    .await
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -163,6 +200,8 @@ pub fn run() {
             set_favorite,
             add_screenshot,
             read_screenshot,
+            preview_cover,
+            set_cover,
         ])
         .run(tauri::generate_context!())
         .expect("Не удалось запустить Worldshelf");

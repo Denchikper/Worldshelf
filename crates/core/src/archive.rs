@@ -1,7 +1,7 @@
 use crate::{index, Loader, Passport, Player, Years};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use image::{ImageFormat, ImageReader};
+use image::{ImageDecoder, ImageFormat, ImageReader};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -19,6 +19,8 @@ pub struct Entry {
     pub passport: Passport,
     pub bytes: u64,
     pub favorite: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -64,6 +66,7 @@ struct StoredPassport {
     notes: String,
     #[serde(default)]
     favorite: bool,
+    cover: Option<String>,
 }
 
 // Serialize read-modify-write operations, including their index updates.
@@ -128,7 +131,7 @@ fn files(dir: &Path) -> Result<Vec<ArchivedFile>> {
     child(dir, "files.json", false)?.map_or_else(|| Ok(Vec::new()), |path| read_json(&path))
 }
 
-fn entry(slug: &str, stored: StoredPassport, files: &[ArchivedFile]) -> Entry {
+fn entry(dir: &Path, slug: &str, stored: StoredPassport, files: &[ArchivedFile]) -> Entry {
     Entry {
         slug: slug.into(),
         passport: stored.passport,
@@ -136,6 +139,7 @@ fn entry(slug: &str, stored: StoredPassport, files: &[ArchivedFile]) -> Entry {
             .iter()
             .fold(0u64, |sum, file| sum.saturating_add(file.bytes)),
         favorite: stored.favorite,
+        cover: load_cover(dir, stored.cover),
     }
 }
 
@@ -163,7 +167,7 @@ pub fn list_servers(root: &Path) -> Result<ServerList> {
         let load = || -> Result<Entry> {
             let dir = server_dir(&root, slug)?;
             let stored = read_json(&passport_path(&dir)?)?;
-            Ok(entry(slug, stored, &files(&dir)?))
+            Ok(entry(&dir, slug, stored, &files(&dir)?))
         };
         match load() {
             Ok(server) => list.servers.push(server),
@@ -196,7 +200,7 @@ fn detail(dir: &Path, slug: &str, stored: StoredPassport) -> Result<Detail> {
     let files = files(dir)?;
     let notes = stored.notes.clone();
     Ok(Detail {
-        entry: entry(slug, stored, &files),
+        entry: entry(dir, slug, stored, &files),
         notes,
         screenshots: screenshots(dir)?,
         files,
@@ -209,6 +213,11 @@ pub fn get_server(root: &Path, slug: &str) -> Result<Detail> {
 }
 
 fn persist(root: &Path, slug: &str, path: &Path, value: &Value, passport: &Passport) -> Result<()> {
+    write_passport(path, value)?;
+    index::upsert(root, slug, passport).context("Паспорт сохранён, но не удалось обновить индекс")
+}
+
+fn write_passport(path: &Path, value: &Value) -> Result<()> {
     let parent = path.parent().context("Не найден каталог сервера")?;
     let mut temp = NamedTempFile::new_in(parent).context("Не удалось создать временный паспорт")?;
     serde_json::to_writer_pretty(&mut temp, value).context("Не удалось записать паспорт")?;
@@ -216,7 +225,7 @@ fn persist(root: &Path, slug: &str, path: &Path, value: &Value, passport: &Passp
         .sync_all()
         .context("Не удалось записать паспорт")?;
     temp.persist(path).context("Не удалось заменить паспорт")?;
-    index::upsert(root, slug, passport).context("Паспорт сохранён, но не удалось обновить индекс")
+    Ok(())
 }
 
 pub fn save_server(root: &Path, slug: &str, edit: Edit) -> Result<Detail> {
@@ -300,7 +309,7 @@ pub fn set_favorite(root: &Path, slug: &str, favorite: bool) -> Result<Entry> {
         serde_json::from_value(value.clone()).context("Не удалось прочитать паспорт")?;
     value["favorite"] = Value::Bool(favorite);
     stored.favorite = favorite;
-    let result = entry(slug, stored, &files(&dir)?);
+    let result = entry(&dir, slug, stored, &files(&dir)?);
     persist(root, slug, &path, &value, &result.passport)?;
     Ok(result)
 }
@@ -370,4 +379,117 @@ pub fn read_screenshot(root: &Path, slug: &str, name: &str) -> Result<String> {
         format.to_mime_type(),
         STANDARD.encode(data)
     ))
+}
+
+fn valid_preset(id: &str) -> bool {
+    (1..=48).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+fn png_url(bytes: &[u8]) -> String {
+    format!("data:image/png;base64,{}", STANDARD.encode(bytes))
+}
+
+fn load_cover(dir: &Path, cover: Option<String>) -> Option<String> {
+    let id = cover?;
+    if id != "cover.png" {
+        return valid_preset(&id).then_some(id);
+    }
+    // A missing or unreadable cover must not hide the server.
+    let path = child(dir, &id, false).ok()??;
+    if fs::metadata(&path).ok()?.len() > 4 * 1024 * 1024 {
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
+    bytes
+        .starts_with(b"\x89PNG\r\n\x1a\n")
+        .then(|| png_url(&bytes))
+}
+
+fn cover_png(source: &Path) -> Result<Vec<u8>> {
+    let format = screenshot_format(source)?;
+    ensure!(
+        fs::symlink_metadata(source)?.is_file(),
+        "Выберите файл PNG или JPEG"
+    );
+    let mut decoder = ImageReader::with_format(BufReader::new(File::open(source)?), format)
+        .into_decoder()
+        .context("Не удалось открыть изображение")?;
+    let orientation = decoder.orientation()?;
+    let mut image =
+        image::DynamicImage::from_decoder(decoder).context("Не удалось прочитать изображение")?;
+    image.apply_orientation(orientation);
+    if image.width() > 1080 || image.height() > 720 {
+        image = image.thumbnail(1080, 720);
+    }
+    let mut out = Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(image.into_rgba8()).write_to(&mut out, ImageFormat::Png)?;
+    Ok(out.into_inner())
+}
+
+pub fn preview_cover(source: &Path) -> Result<String> {
+    Ok(png_url(&cover_png(source)?))
+}
+
+pub fn set_cover(
+    root: &Path,
+    slug: &str,
+    preset: Option<&str>,
+    source: Option<&Path>,
+) -> Result<Entry> {
+    ensure!(
+        preset.is_none() || source.is_none(),
+        "Выберите одну обложку"
+    );
+    if let Some(id) = preset {
+        ensure!(valid_preset(id), "Недопустимое имя обложки");
+    }
+    let png = source.map(cover_png).transpose()?;
+    let _guard = PASSPORT_WRITE
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Не удалось заблокировать запись паспорта"))?;
+    let dir = server_dir(root, slug)?;
+    let path = passport_path(&dir)?;
+    let mut value: Value = read_json(&path)?;
+    let mut stored: StoredPassport = serde_json::from_value(value.clone())?;
+    let records = files(&dir)?;
+    let had_photo = stored.cover.as_deref() == Some("cover.png");
+    let old_photo = if had_photo {
+        child(&dir, "cover.png", false)?
+    } else {
+        None
+    };
+    let selected = if let Some(bytes) = png {
+        let mut temp = NamedTempFile::new_in(&dir)?;
+        temp.write_all(&bytes)?;
+        let target = dir.join("cover.png");
+        if had_photo {
+            temp.persist(target)?;
+            return Ok(entry(&dir, slug, stored, &records));
+        }
+        temp.persist_noclobber(target)
+            .context("Не удалось создать cover.png без перезаписи существующего файла")?;
+        Some("cover.png")
+    } else {
+        preset
+    };
+    stored.cover = selected.map(str::to_owned);
+    if let Some(id) = selected {
+        value["cover"] = Value::String(id.into());
+    } else if let Some(object) = value.as_object_mut() {
+        object.remove("cover");
+    }
+    // Covers are not indexed. A failed passport write must leave the previous choice usable.
+    if let Err(error) = write_passport(&path, &value) {
+        if source.is_some() {
+            let _ = fs::remove_file(dir.join("cover.png"));
+        }
+        return Err(error);
+    }
+    if let Some(old) = old_photo {
+        fs::remove_file(old).context("Обложка изменена, но прежнее фото не удалось удалить")?;
+    }
+    Ok(entry(&dir, slug, stored, &records))
 }
