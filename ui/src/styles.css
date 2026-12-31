@@ -125,3 +125,71 @@ dialog h2 { font-size: 20px; margin-bottom: 14px; }
   .library-tabs { width: 100%; }
   .library-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.detail { padding-top: 21px; }
+.detail-top { margin-bottom: 16px; }
+.detail-top button { padding-left: 0; color: var(--muted); }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); align-items: center; gap: 28px; margin-bottom: 22px; }
+.hero .cover { height: clamp(180px, 22vw, 230px); border-radius: 14px; }
+.hero h1 { font-size: clamp(28px, 4vw, 36px); letter-spacing: -.5px; margin-bottom: 8px; }
+.detail-meta { font-size: 15px; }
+.detail-meta:empty { display: none; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 18px; }
+.hero .actions button { min-height: 42px; }
+.coming { margin-top: 8px; font-size: 12px; }
+.detail-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+.detail-tabs button { padding: 0 16px; min-height: 48px; }
+.detail-tabs .tab-name { color: inherit; font-weight: inherit; }
+.detail-panel { margin-top: 17px; }
+.history-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; }
+.detail-card { min-width: 0; background: var(--card); padding: 15px 18px; border-radius: 12px; margin-bottom: 14px; }
+.card-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; margin-bottom: 8px; }
+.card-heading button { padding: 0 8px; }
+.prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ending { font-size: 16px; }
+.players { list-style: none; margin: 0; padding: 0; }
+.players li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 4px 0; overflow-wrap: anywhere; }
+.players li + li { border-top: 1px solid var(--line); }
+.player-icon { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 6px; background: #2b3566; color: var(--link); }
+.player-icon svg { width: 15px; height: 15px; }
+.passport { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.passport dt { color: var(--muted); }
+.passport dd { margin: 0; overflow-wrap: anywhere; }
+.screenshots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.screenshot { width: 100%; padding: 0; aspect-ratio: 1.65; background: #202b5a; overflow: hidden; }
+.screenshot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.screenshot span { overflow-wrap: anywhere; max-width: 100%; padding-inline: 5px; }
+dialog:has(.screenshot-preview) { width: min(940px, calc(100% - 28px)); }
+.screenshot-preview { display: block; width: 100%; max-height: 68vh; object-fit: contain; }
+.side-filters { margin-bottom: 14px; }
+.side-filters button { border-radius: 99px; color: var(--muted); }
+.side-filters button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 10px 12px; }
+th { color: var(--muted); font-weight: 500; }
+td { border-top: 1px solid var(--line); }
+th:first-child, td:first-child { padding-left: 0; }
+.file-path { overflow-wrap: anywhere; }
+.file-table td:last-child, .side { white-space: nowrap; }
+.side { background: #9ba3c724; color: var(--muted); border-radius: 6px; padding: 2px 6px; font-size: 12px; }
+.side.client { color: #aedbfc; background: #35b7e82b; }
+.side.server { color: #ffd498; background: #ffb9381f; }
+.side.both { color: #a7e6bd; background: #58c7862b; }
+.passport-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
+.form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.player-fields h3 { margin: 2px 0 8px; font-size: 15px; }
+.player-fields-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+
+@media (max-width: 700px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .hero .cover { height: clamp(145px, 40vw, 220px); }
+  .history-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .detail-tabs button { padding-inline: 9px; }
+}
+@media (max-width: 410px) {
+  .detail-card { padding-inline: 12px; }
+  .screenshots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .player-fields-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .player-fields-row button { justify-self: start; }
+}
