@@ -184,6 +184,16 @@ fn copy(source: &Path, dest: &Path) -> Result<()> {
 }
 
 pub fn start(root: &Path, slug: &str, launcher: &str, eula: bool, download: bool) -> Result<Child> {
+    start_with_log(root, slug, launcher, eula, download).map(|(child, _)| child)
+}
+
+pub fn start_with_log(
+    root: &Path,
+    slug: &str,
+    launcher: &str,
+    eula: bool,
+    download: bool,
+) -> Result<(Child, fs::File)> {
     ensure!(eula, "Требуется согласие с EULA Minecraft");
     let root = root.canonicalize()?;
     let info = inspect(&root, slug)?;
@@ -230,8 +240,10 @@ pub fn start(root: &Path, slug: &str, launcher: &str, eula: bool, download: bool
     let mut eula_file = tempfile::NamedTempFile::new_in(&dest)?;
     writeln!(eula_file, "eula=true")?;
     eula_file.persist(dest.join("eula.txt"))?;
-    let log = tempfile::NamedTempFile::new_in(&dest)?.persist(dest.join("worldshelf.log"))?;
-    Command::new(java)
+    let log = tempfile::NamedTempFile::new_in(&dest)?;
+    let reader = log.reopen()?;
+    let log = log.persist(dest.join("worldshelf.log"))?;
+    let child = Command::new(java)
         .current_dir(&dest)
         .args(args)
         .arg("nogui")
@@ -239,7 +251,8 @@ pub fn start(root: &Path, slug: &str, launcher: &str, eula: bool, download: bool
         .stderr(log.try_clone()?)
         .stdout(log)
         .spawn()
-        .context("Не удалось запустить Java")
+        .context("Не удалось запустить Java")?;
+    Ok((child, reader))
 }
 
 #[cfg(test)]

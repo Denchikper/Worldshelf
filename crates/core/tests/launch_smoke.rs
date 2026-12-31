@@ -1,4 +1,8 @@
-use std::{fs, io::Write, process::Command};
+use std::{
+    fs,
+    io::{Read, Write},
+    process::Command,
+};
 use worldshelf_core::launch;
 
 #[test]
@@ -23,7 +27,11 @@ fn start_stop_resume() -> anyhow::Result<()> {
                 if (args[0].equals("forge") && !Boolean.getBoolean("worldshelf.test")) throw new Exception();
                 if (!args[args.length - 1].equals("nogui")) throw new Exception();
                 if (!Files.readString(Path.of("eula.txt")).contains("eula=true")) throw new Exception();
-                if (!new java.util.Scanner(System.in).nextLine().equals("stop")) throw new Exception();
+                var input = new java.util.Scanner(System.in);
+                if (!input.nextLine().equals("list")) throw new Exception();
+                System.out.println("There are 0 of a max of 20 players online");
+                if (!input.nextLine().equals("stop")) throw new Exception();
+                System.err.println("Stopping server");
                 Files.writeString(Path.of("world/data"), "+", StandardOpenOption.APPEND);
             }
         }
@@ -52,9 +60,13 @@ fn start_stop_resume() -> anyhow::Result<()> {
         fs::write(folder.join(name), "-cp server.jar Demo forge")?;
     }
     for launcher in ["server.jar", "run.sh"] {
-        let mut process = launch::start(&root, "demo", launcher, true, false)?;
-        process.stdin.take().unwrap().write_all(b"stop\n")?;
+        let (mut process, mut log) = launch::start_with_log(&root, "demo", launcher, true, false)?;
+        process.stdin.take().unwrap().write_all(b"list\nstop\n")?;
         assert!(process.wait()?.success());
+        let mut output = String::new();
+        log.read_to_string(&mut output)?;
+        assert!(output.contains("There are 0 of a max of 20 players online"));
+        assert!(output.contains("Stopping server"));
     }
     assert_eq!(
         fs::read_to_string(tmp.path().join("runs/demo/world/data"))?,

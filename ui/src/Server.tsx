@@ -5,7 +5,7 @@ import { CoverDialog } from './CoverDialog'
 import { countFiles, countMods, countPlayers, countPlugins, formatLoader, formatSize, formatYears } from './format'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
-import { Launch } from './Launch'
+import { Launch, type LaunchProps } from './Launch'
 import { PassportForm, type PassportSection } from './PassportForm'
 
 const sides: Record<Side | 'unknown', string> = {
@@ -89,6 +89,12 @@ function Gallery({ slug, screenshots, onAdded }: {
     }
   }
 
+  const index = preview ? screenshots.indexOf(preview.name) : -1
+
+  function movePreview(offset: number) {
+    void openPreview(screenshots[(index + offset + screenshots.length) % screenshots.length])
+  }
+
   function closePreview() {
     previewRequest.current++
     setPreview(undefined)
@@ -104,12 +110,24 @@ function Gallery({ slug, screenshots, onAdded }: {
         {screenshots.slice(0, limit).map((name) => <Screenshot key={name} name={name} slug={slug} onOpen={openPreview} />)}
       </div>
       {screenshots.length > limit && <button className="ghost" onClick={() => setLimit(limit + 6)}>Показать ещё</button>}
-      {preview && <Modal title={preview.name} onClose={closePreview}>
-        {preview.url && <img className="screenshot-preview" alt={preview.name} src={preview.url} />}
-        {preview.error && <p role="alert" className="notice">{preview.error}</p>}
-        {!preview.url && !preview.error && <p role="status">Загрузка скриншота…</p>}
-        <div className="actions dialog-actions"><button onClick={closePreview}>Закрыть</button></div>
-      </Modal>}
+      {preview && <div className="viewer" onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft') movePreview(-1)
+        if (event.key === 'ArrowRight') movePreview(1)
+      }}>
+        <Modal wide title={preview.name} onClose={closePreview}>
+          {preview.url && <img className="screenshot-preview" alt={preview.name} src={preview.url} />}
+          {preview.error && <p role="alert" className="notice">{preview.error}</p>}
+          {!preview.url && !preview.error && <p role="status">Загрузка скриншота…</p>}
+          <div className="modal-footer">
+            <span className="muted" aria-live="polite">{index + 1} из {screenshots.length}</span>
+            {screenshots.length > 1 && <>
+              <button aria-label="Предыдущий скриншот" onClick={() => movePreview(-1)}><Icon name="back" /></button>
+              <button aria-label="Следующий скриншот" onClick={() => movePreview(1)}><Icon name="forward" /></button>
+            </>}
+            <button onClick={closePreview}>Закрыть</button>
+          </div>
+        </Modal>
+      </div>}
     </Card>
   )
 }
@@ -147,7 +165,7 @@ function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
 const tabNames = { history: 'История', mods: 'Моды', plugins: 'Плагины', client: 'Клиент', files: 'Файлы' }
 type Tab = keyof typeof tabNames
 
-export function Server({ slug, onBack, onSaved }: { slug: string; onBack: () => void; onSaved: () => void }) {
+export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onBack: () => void; onSaved: () => void } & LaunchProps) {
   const [detail, setDetail] = useState<Detail>()
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -219,7 +237,7 @@ export function Server({ slug, onBack, onSaved }: { slug: string; onBack: () => 
             <span>{formatSize(bytes)}</span>
           </div>
           <div className="actions">
-            <Launch slug={slug} />
+            <Launch server={detail} {...launch} />
             <button disabled><Icon name="export" /> Экспорт</button>
             <button className="ghost" onClick={() => setEditor('passport')}>Править паспорт</button>
           </div>

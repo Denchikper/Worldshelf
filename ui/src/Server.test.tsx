@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { invoke } from '@tauri-apps/api/core'
 import type { Detail, Mod } from './api'
+import App from './App'
 import { Server } from './Server'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
@@ -29,7 +30,7 @@ test.each([
     ...detail,
     passport: { ...detail.passport, mods: hasMods ? [item] : undefined, plugins: hasPlugins ? [item] : undefined },
   })
-  render(<Server slug="snow" onBack={vi.fn()} onSaved={vi.fn()} />)
+  render(<Server onStarted={vi.fn()} onRestore={vi.fn()} slug="snow" onBack={vi.fn()} onSaved={vi.fn()} />)
   await screen.findByText('Снежный сезон')
   expect(!!screen.queryByText('Моды')).toBe(hasMods)
   expect(!!screen.queryByText('Плагины')).toBe(hasPlugins)
@@ -42,10 +43,10 @@ test('сохраняет введённую заметку в форме при 
     return detail
   })
   const onSaved = vi.fn()
-  render(<Server slug="snow" onBack={vi.fn()} onSaved={onSaved} />)
+  render(<Server onStarted={vi.fn()} onRestore={vi.fn()} slug="snow" onBack={vi.fn()} onSaved={onSaved} />)
   await screen.findByText('Снежный сезон')
   fireEvent.click(screen.getByRole('button', { name: 'Добавить заметку' }))
-  fireEvent.change(screen.getByLabelText('Заметки'), { target: { value: 'Не потерять' } })
+  fireEvent.change(screen.getByRole('textbox', { name: 'Заметки' }), { target: { value: 'Не потерять' } })
   fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Ошибка записи')
   expect(screen.getByDisplayValue('Не потерять')).toBeVisible()
@@ -56,11 +57,19 @@ test('сохраняет введённую заметку в форме при 
 })
 
 test('требует согласия с EULA и отдельного разрешения на загрузку Java', async () => {
+  let started = false
   vi.mocked(invoke).mockImplementation(async (command) => {
     if (command === 'inspect_launch') return { java: 17, installed: false, launchers: ['server.jar'], directory: 'runs/snow' }
     if (command === 'get_server') return detail
+    if (command === 'list_servers') return { servers: [detail], warnings: [] }
+    if (command === 'launch_server') started = true
+    if (command === 'server_snapshot' && started) return {
+      slug: 'snow', running: true, ready: true, error: null, lines: ['Done'], totalLines: 1,
+      uptime: 15, tps: 19.8, players: 2, maxPlayers: 20, cpu: 12, memory: 1000000, address: null,
+    }
   })
-  render(<Server slug="snow" onBack={vi.fn()} onSaved={vi.fn()} />)
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Снежный сезон' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Запустить' }))
   const start = await screen.findByRole('button', { name: 'Запустить сервер' })
   expect(start).toBeDisabled()
@@ -72,4 +81,21 @@ test('требует согласия с EULA и отдельного разре
   expect(invoke).toHaveBeenCalledWith('launch_server', {
     payload: { slug: 'snow', launcher: 'server.jar', eula: true, download: true },
   })
+  fireEvent.click(screen.getByRole('button', { name: 'Свернуть' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Полка' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Консоль' }))
+  expect(await screen.findByRole('dialog', { name: 'Консоль сервера' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Остановить сервер' }))
+  expect(invoke).toHaveBeenCalledWith('stop_server')
+})
+
+test('листит скриншоты с клавиатуры сразу после открытия окна', async () => {
+  vi.mocked(invoke).mockImplementation(async (command) => command === 'get_server'
+    ? { ...detail, screenshots: ['one.png', 'two.png'] } : 'data:image/png;base64,Zm9v')
+  render(<Server onStarted={vi.fn()} onRestore={vi.fn()} slug="snow" onBack={vi.fn()} onSaved={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Открыть скриншот one.png' }))
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Закрыть окно' }), { key: 'ArrowLeft' })
+  expect(await screen.findByRole('dialog', { name: 'two.png' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'Следующий скриншот' }))
+  expect(await screen.findByRole('dialog', { name: 'one.png' })).toBeVisible()
 })

@@ -19,7 +19,7 @@ function ImportDialog({ onClose, onImported }: {
   onClose: () => void
   onImported: (warnings: string[]) => void
 }) {
-  const [source, setSource] = useState('')
+  const [source, setSource] = useState<{ path: string; directory: boolean }>()
   const [name, setName] = useState('')
   const [modrinth, setModrinth] = useState(false)
   const [busy, setBusy] = useState<'picker' | 'import'>()
@@ -31,7 +31,7 @@ function ImportDialog({ onClose, onImported }: {
     setError('')
     try {
       const result = await chooseSource(directory)
-      if (typeof result === 'string') setSource(result)
+      if (typeof result === 'string') setSource({ path: result, directory })
     } catch (reason) {
       setError(errorMessage(reason, 'Не удалось выбрать источник.'))
     } finally {
@@ -45,7 +45,7 @@ function ImportDialog({ onClose, onImported }: {
     setBusy('import')
     setError('')
     try {
-      const result = await importServer(source, name, modrinth)
+      const result = await importServer(source.path, name, modrinth)
       onImported(result.warnings)
     } catch (reason) {
       setError(errorMessage(reason, 'Не удалось импортировать сервер.'))
@@ -56,19 +56,26 @@ function ImportDialog({ onClose, onImported }: {
 
   return (
     <Modal title="Добавить сервер" onClose={onClose} busy={Boolean(busy)}>
-      <form className="form" onSubmit={submit}>
-        <div className="actions">
-          <button type="button" disabled={Boolean(busy)} onClick={() => void pick(true)}>Выбрать папку</button>
-          <button type="button" disabled={Boolean(busy)} onClick={() => void pick(false)}>Выбрать ZIP</button>
+      <form onSubmit={submit}>
+        <div className="modal-body form">
+          <div className="form-pair import-source">
+            <button type="button" disabled={Boolean(busy)} aria-pressed={source?.directory === true} onClick={() => void pick(true)}>
+              <Icon name="folder" /> Выбрать папку
+            </button>
+            <button type="button" disabled={Boolean(busy)} aria-pressed={source?.directory === false} onClick={() => void pick(false)}>
+              <Icon name="zip" /> Выбрать ZIP
+            </button>
+          </div>
+          <p className="muted source" role="status">{source?.path ?? 'Выберите источник. Оригинал останется на месте.'}</p>
+          <label>Название (необязательно)
+            <input value={name} onChange={(event) => setName(event.target.value)} disabled={busy === 'import'} />
+          </label>
+          <label className="check"><input type="checkbox" checked={modrinth} disabled={busy === 'import'}
+            onChange={(event) => setModrinth(event.target.checked)} /> Искать сведения о модах в Modrinth</label>
+          {busy === 'import' && <progress aria-label="Импорт сервера" />}
+          {error && <p role="alert" className="notice">{error}</p>}
         </div>
-        {source && <p className="muted source">{source}</p>}
-        <label>Название (необязательно)
-          <input value={name} onChange={(event) => setName(event.target.value)} disabled={busy === 'import'} />
-        </label>
-        <label className="check"><input type="checkbox" checked={modrinth} disabled={busy === 'import'}
-          onChange={(event) => setModrinth(event.target.checked)} /> Искать сведения о модах в Modrinth</label>
-        {error && <p role="alert" className="notice">{error}</p>}
-        <div className="actions dialog-actions">
+        <div className="modal-footer">
           <button type="button" disabled={Boolean(busy)} onClick={onClose}>Отмена</button>
           <button className="primary" disabled={!source || Boolean(busy)}>{busy === 'import' ? 'Импортируем…' : 'Импортировать'}</button>
         </div>

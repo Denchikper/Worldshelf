@@ -101,8 +101,28 @@ export function launchServer(slug: string, launcher: string, eula: boolean, down
   return invoke<void>('launch_server', { payload: { slug, launcher, eula, download } })
 }
 
-export function serverRunning() {
-  return invoke<boolean>('server_running')
+export type ServerSnapshot = {
+  slug: string
+  running: boolean
+  ready: boolean
+  error: string | null
+  lines: string[]
+  totalLines: number
+  cpu: number | null
+  memory: number | null
+  uptime: number
+  players: number | null
+  maxPlayers: number | null
+  tps: number | null
+  address: string | null
+}
+
+export function serverSnapshot() {
+  return invoke<ServerSnapshot | null>('server_snapshot')
+}
+
+export function sendCommand(command: string) {
+  return invoke<void>('send_command', { command })
 }
 
 export function stopServer() {

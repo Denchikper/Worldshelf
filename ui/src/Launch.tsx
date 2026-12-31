@@ -1,94 +1,93 @@
 import { useEffect, useState } from 'react'
-import { errorMessage, inspectLaunch, launchServer, serverRunning, stopServer, type LaunchInfo } from './api'
+import { errorMessage, inspectLaunch, launchServer, type Entry, type LaunchInfo } from './api'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
+import './Launch.css'
 
-export function Launch({ slug }: { slug: string }) {
+export type LaunchProps = {
+  activeSlug?: string
+  onStarted: (server: Entry) => void
+  onRestore: () => void
+}
+
+export function Launch({ server, activeSlug, onStarted, onRestore }: LaunchProps & { server: Entry }) {
   const [open, setOpen] = useState(false)
+  if (activeSlug === server.slug) {
+    return <button className="primary" onClick={onRestore}><Icon name="terminal" /> Консоль</button>
+  }
   return <>
-    <button className="primary" onClick={() => setOpen(true)}><Icon name="play" /> Запустить</button>
-    {open && <LaunchDialog slug={slug} close={() => setOpen(false)} />}
+    <button className="primary" disabled={!!activeSlug} title={activeSlug ? 'Сначала остановите другой сервер' : undefined}
+      onClick={() => setOpen(true)}><Icon name="play" /> Запустить</button>
+    {open && <LaunchDialog server={server} close={() => setOpen(false)} onStarted={onStarted} />}
   </>
 }
 
-function LaunchDialog({ slug, close }: { slug: string; close: () => void }) {
+function LaunchDialog({ server, close, onStarted }: { server: Entry; close: () => void; onStarted: LaunchProps['onStarted'] }) {
   const [info, setInfo] = useState<LaunchInfo>()
   const [launcher, setLauncher] = useState('')
   const [eula, setEula] = useState(false)
   const [download, setDownload] = useState(false)
-  const [phase, setPhase] = useState<'ready' | 'starting' | 'running' | 'stopping' | 'done'>('ready')
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
-  const active = phase === 'running' || phase === 'stopping'
+  const { slug, cover, passport } = server
 
   useEffect(() => {
+    let current = true
     inspectLaunch(slug).then((result) => {
+      if (!current) return
       setInfo(result)
       setLauncher(result.launchers[0])
-    }).catch((reason) => setError(errorMessage(reason, 'Не удалось подготовить запуск.')))
+    }).catch((reason) => {
+      if (current) setError(errorMessage(reason, 'Не удалось подготовить запуск.'))
+    })
+    return () => { current = false }
   }, [slug])
-
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(async () => {
-      try {
-        if (await serverRunning()) return
-      } catch (reason) {
-        setError(errorMessage(reason, 'Не удалось проверить состояние сервера.'))
-      }
-      setPhase('done')
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [active])
 
   async function start() {
     setError('')
-    setPhase('starting')
+    setStarting(true)
     try {
       await launchServer(slug, launcher, eula, download)
-      setPhase('running')
+      close()
+      onStarted(server)
     } catch (reason) {
       setError(errorMessage(reason, 'Не удалось запустить сервер.'))
-      setPhase('ready')
+      setStarting(false)
     }
   }
 
-  async function stop() {
-    setPhase('stopping')
-    try {
-      await stopServer()
-    } catch (reason) {
-      setError(errorMessage(reason, 'Не удалось остановить сервер.'))
-      setPhase('running')
-    }
-  }
-
-  return <Modal title="Запуск сервера" busy={active || phase === 'starting'} onClose={close}>
-    <div className="form">
+  return <Modal title="Запуск сервера" busy={starting} onClose={close}
+    server={{ slug, cover, name: passport.name, minecraft: passport.minecraft }}>
+    <div className="modal-body form launch-form">
       {!info && !error && <p role="status">Ищем Java и файлы сервера…</p>}
-      {info && <p className="muted launch-path">Прогресс сохранится в рабочей копии<br />{info.directory}</p>}
-      {info && phase === 'ready' && <>
+      {info && !starting && <>
         <label>Файл запуска<select value={launcher} onChange={(e) => setLauncher(e.target.value)}>
-          {info.launchers.map((name) => <option key={name}>{name}</option>)}
+          {info.launchers.map((name) => <option key={name} value={name}>
+            {name}{name === 'run.sh' || name === 'run.bat' ? ' · Forge' : ''}
+          </option>)}
         </select></label>
-        {info.installed ? <p>Найдена Java {info.java}</p> :
-          <label className="check"><input type="checkbox" checked={download} onChange={(e) => setDownload(e.target.checked)} />
-            Скачать Temurin {info.java} в архив</label>}
-        <p>Запускайте только доверенные сборки. Моды и плагины получат доступ к вашим файлам.</p>
-        <label className="check"><input type="checkbox" checked={eula} onChange={(e) => setEula(e.target.checked)} />
-          <span>Я принимаю <a href="https://www.minecraft.net/eula" target="_blank" rel="noreferrer">EULA Minecraft</a></span></label>
+        {info.installed ? <div className="launch-info">
+          <Icon name="coffee" /><strong>Java {info.java}</strong><span>✓ Найдена</span>
+        </div> : <label className="check"><input type="checkbox" checked={download} onChange={(e) => setDownload(e.target.checked)} />
+          Скачать Temurin {info.java} в архив</label>}
+        <div className="launch-info">
+          <Icon name="folder" /><div><strong>Рабочая копия</strong>
+            <p className="muted launch-path">{info.directory}</p></div>
+        </div>
+        <div className="launch-consent">
+          <label className="check"><input type="checkbox" checked={eula} onChange={(e) => setEula(e.target.checked)} />
+            <span>Я принимаю <a href="https://www.minecraft.net/eula" target="_blank" rel="noreferrer">EULA Minecraft ↗</a></span></label>
+          <p className="muted">Запускайте только доверенные сборки. Моды и плагины получат доступ к вашим файлам.</p>
+        </div>
       </>}
-      {phase === 'starting' && <p role="status">{download ? 'Загружаем Java и готовим сервер…' : 'Готовим рабочую копию…'}</p>}
-      {phase === 'running' && <p role="status">Java запущена. Готовность сервера можно проверить в worldshelf.log. Перед выходом остановите сервер.</p>}
-      {phase === 'stopping' && <p role="status">Ждём сохранения мира и остановки сервера…</p>}
-      {phase === 'done' && !error && <p role="status">Сервер остановлен.</p>}
+      {starting && <p role="status">{download ? 'Загружаем Java и готовим сервер…' : 'Готовим рабочую копию…'}</p>}
       {error && <p className="notice" role="alert">{error}</p>}
-      <div className="actions dialog-actions">
-        {phase === 'running' && <button onClick={stop}>Остановить сервер</button>}
-        {(phase === 'ready' || phase === 'done') && <button onClick={close}>Закрыть</button>}
-        {info && phase === 'ready' && <button className="primary" disabled={!eula || (!info.installed && !download)} onClick={start}>
-          {download ? 'Скачать и запустить' : 'Запустить сервер'}
-        </button>}
-      </div>
     </div>
+    {!starting && <div className="modal-footer">
+      <button onClick={close}>Отмена</button>
+      {info && <button className="primary" disabled={!eula || (!info.installed && !download)} onClick={start}>
+        <Icon name="play" />{download ? 'Скачать и запустить' : 'Запустить сервер'}
+      </button>}
+    </div>}
   </Modal>
 }

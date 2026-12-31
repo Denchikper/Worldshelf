@@ -1,3 +1,4 @@
+mod console;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -198,7 +199,7 @@ struct Launch {
     download: bool,
 }
 
-type Process = std::sync::Arc<std::sync::Mutex<Option<std::process::Child>>>;
+type Process = std::sync::Arc<std::sync::Mutex<Option<console::Server>>>;
 
 #[tauri::command]
 async fn inspect_launch(payload: Slug) -> Result<launch::LaunchInfo, String> {
@@ -219,45 +220,52 @@ async fn launch_server(payload: Launch, state: tauri::State<'_, Process>) -> Res
                 .try_lock()
                 .map_err(|_| anyhow::anyhow!("Идёт запуск"))?;
             anyhow::ensure!(current.is_none(), "Сервер уже запущен");
-            *current = Some(launch::start(
+            let (child, log) = launch::start_with_log(
                 root,
                 &payload.slug,
                 &payload.launcher,
                 payload.eula,
                 payload.download,
-            )?);
+            )?;
+            *current = Some(console::Server::new(
+                child,
+                log,
+                payload.slug,
+                &payload.launcher,
+            ));
             Ok(())
         },
     )
     .await
 }
 
-#[tauri::command]
-fn server_running(state: tauri::State<'_, Process>) -> Result<bool, String> {
+#[tauri::command(async)]
+fn server_snapshot(state: tauri::State<'_, Process>) -> Result<Option<console::Snapshot>, String> {
     let mut current = state.try_lock().map_err(|_| "Идёт запуск")?;
-    let Some(child) = current.as_mut() else {
-        return Ok(false);
+    let Some(server) = current.as_mut() else {
+        return Ok(None);
     };
-    let Some(status) = child.try_wait().map_err(|e| e.to_string())? else {
-        return Ok(true);
-    };
-    *current = None;
-    if !status.success() {
-        return Err(format!(
-            "Сервер завершился с ошибкой ({status}). Подробности в worldshelf.log"
-        ));
+    let snapshot = server.snapshot().map_err(|e| e.to_string())?;
+    if !snapshot.running {
+        *current = None;
     }
-    Ok(false)
+    Ok(Some(snapshot))
+}
+
+#[tauri::command]
+fn send_command(command: String, state: tauri::State<'_, Process>) -> Result<(), String> {
+    state
+        .try_lock()
+        .map_err(|_| "Сервер занят")?
+        .as_mut()
+        .ok_or("Сервер не запущен")?
+        .send(&command)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 fn stop_server(state: tauri::State<'_, Process>) -> Result<(), String> {
-    use std::io::Write;
-    let mut current = state.try_lock().map_err(|_| "Идёт запуск")?;
-    if let Some(stdin) = current.as_mut().and_then(|child| child.stdin.as_mut()) {
-        stdin.write_all(b"stop\n").map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    send_command("stop".into(), state)
 }
 
 pub fn run() {
@@ -275,7 +283,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             inspect_launch,
             launch_server,
-            server_running,
+            server_snapshot,
+            send_command,
             stop_server,
             list_servers,
             get_server,

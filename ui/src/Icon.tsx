@@ -1,4 +1,11 @@
 const paths = {
+  forward: 'M9 18l6-6-6-6',
+  folder: 'M3 19V5h7l2 3h9v11Z',
+  coffee: 'M4 10h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM17 11h2a3 3 0 0 1-2 6M8 3v3m5-3v3',
+  terminal: 'M4 5l7 7-7 7M12 19h8',
+  zip: 'M5 3h9l5 5v13H5ZM10 3v3h2v3h-2v3h2v4h-2v-4',
+  close: 'M6 6l12 12M18 6L6 18',
+  photo: 'M3 4h18v16H3ZM3 17l6-6 4 4 5-5 3 3M15 8h1',
   back: 'M15 18l-6-6 6-6',
   plus: 'M4 12h16M12 4v16',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',

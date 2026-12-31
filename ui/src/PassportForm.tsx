@@ -1,13 +1,14 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { errorMessage, saveServer, type Detail, type Edit } from './api'
+import { Icon } from './Icon'
 import { Modal } from './Modal'
 
 export type PassportSection = 'passport' | 'ending' | 'notes'
 
 const titles: Record<PassportSection, string> = {
-  passport: 'Править паспорт',
-  ending: 'Изменить историю',
-  notes: 'Редактировать заметки',
+  passport: 'Паспорт сервера',
+  ending: 'Чем всё кончилось',
+  notes: 'Заметки',
 }
 
 export function PassportForm({ detail, section, onClose, onSaved }: {
@@ -25,6 +26,7 @@ export function PassportForm({ detail, section, onClose, onSaved }: {
   const [from, setFrom] = useState(passport.years?.from.toString() ?? '')
   const [to, setTo] = useState(passport.years?.to.toString() ?? '')
   const [players, setPlayers] = useState(() => (passport.players ?? []).map((player, key) => ({ ...player, key })))
+  const [showPlayers, setShowPlayers] = useState(false)
   const nextPlayer = useRef(players.length)
   const [ending, setEnding] = useState(passport.ending ?? '')
   const [notes, setNotes] = useState(originalNotes)
@@ -50,18 +52,22 @@ export function PassportForm({ detail, section, onClose, onSaved }: {
     }
     if (section === 'passport') {
       if (!name.trim()) {
+        setShowPlayers(false)
         setError('Введите название сервера.')
         return
       }
       if (!loaderKind.trim() && loaderVersion.trim()) {
+        setShowPlayers(false)
         setError('Укажите загрузчик для введённой версии.')
         return
       }
       if (from && to && Number(from) > Number(to)) {
+        setShowPlayers(false)
         setError('Год окончания должен быть не раньше года начала.')
         return
       }
       if (players.some((player) => !player.uuid.trim() && player.name?.trim())) {
+        setShowPlayers(true)
         setError('Укажите UUID для каждого игрока с именем.')
         return
       }
@@ -95,48 +101,54 @@ export function PassportForm({ detail, section, onClose, onSaved }: {
   }
 
   return (
-    <Modal title={titles[section]} onClose={onClose} busy={busy}>
-      <form className="form" onSubmit={submit}>
-        <fieldset className="passport-fields" disabled={busy}>
-          {section === 'passport' && <>
-            <label>Название<input required value={name} onChange={(event) => setName(event.target.value)} /></label>
-            <div className="form-pair">
-              <label>Minecraft<input value={minecraft} onChange={(event) => setMinecraft(event.target.value)} /></label>
-              <label>Java<input type="number" min={0} max={255} step={1} value={java} onChange={(event) => setJava(event.target.value)} /></label>
-            </div>
-            <div className="form-pair">
-              <label>Загрузчик<input value={loaderKind} onChange={(event) => setLoaderKind(event.target.value)} /></label>
-              <label>Версия загрузчика<input value={loaderVersion} onChange={(event) => setLoaderVersion(event.target.value)} /></label>
-            </div>
-            <div className="form-pair">
-              <label>Год начала<input type="number" min={-2147483648} max={2147483647} step={1} value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-              <label>Год окончания<input type="number" min={-2147483648} max={2147483647} step={1} value={to} onChange={(event) => setTo(event.target.value)} /></label>
-            </div>
-            <div className="player-fields">
-              <h3>Игроки</h3>
-              {players.map((player, index) => (
-                <div className="player-fields-row" key={player.key}>
-                  <label>Имя<input value={player.name ?? ''} onChange={(event) => updatePlayer(player.key, 'name', event.target.value)} /></label>
-                  <label>UUID<input value={player.uuid} onChange={(event) => updatePlayer(player.key, 'uuid', event.target.value)} /></label>
-                  <button type="button" aria-label={`Удалить игрока ${index + 1}`}
-                    onClick={() => setPlayers((old) => old.filter((item) => item.key !== player.key))}>Удалить</button>
+    <Modal title={titles[section]} onClose={onClose} busy={busy}
+      server={{ slug: detail.slug, cover: detail.cover, name: passport.name, minecraft: passport.minecraft }}>
+      <form onSubmit={submit}>
+        <div className="modal-body form">
+          <fieldset className="passport-fields" disabled={busy}>
+            {section === 'passport' && <>
+              <div className="tabs passport-tabs" role="group" aria-label="Раздел паспорта">
+                <button type="button" aria-pressed={!showPlayers} onClick={() => setShowPlayers(false)}>Основное</button>
+                <button type="button" aria-pressed={showPlayers} onClick={(event) => {
+                  if (event.currentTarget.form?.reportValidity()) setShowPlayers(true)
+                }}>Игроки · {players.length}</button>
+              </div>
+              {!showPlayers ? <>
+                <label>Название<input required value={name} onChange={(event) => setName(event.target.value)} /></label>
+                <div className="form-pair">
+                  <label>Minecraft<input value={minecraft} onChange={(event) => setMinecraft(event.target.value)} /></label>
+                  <label>Java<input type="number" min={0} max={255} step={1} value={java} onChange={(event) => setJava(event.target.value)} /></label>
                 </div>
-              ))}
-              <button type="button" className="ghost" onClick={() => {
-                const key = nextPlayer.current++
-                setPlayers((old) => [...old, { uuid: '', key }])
-              }}>Добавить игрока</button>
-            </div>
-          </>}
-          {section === 'ending' && (
-            <label>Чем всё кончилось<textarea rows={6} value={ending} onChange={(event) => setEnding(event.target.value)} /></label>
-          )}
-          {section === 'notes' && (
-            <label>Заметки<textarea rows={6} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
-          )}
-        </fieldset>
-        {error && <p role="alert" className="notice">{error}</p>}
-        <div className="actions dialog-actions">
+                <div className="form-pair">
+                  <label>Загрузчик<input value={loaderKind} onChange={(event) => setLoaderKind(event.target.value)} /></label>
+                  <label>Версия загрузчика<input value={loaderVersion} onChange={(event) => setLoaderVersion(event.target.value)} /></label>
+                </div>
+                <div className="form-pair">
+                  <label>Год начала<input type="number" min={-2147483648} max={2147483647} step={1} value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+                  <label>Год окончания<input type="number" min={-2147483648} max={2147483647} step={1} value={to} onChange={(event) => setTo(event.target.value)} /></label>
+                </div>
+              </> : <div className="player-fields">
+                {players.map((player, index) => (
+                  <div className="player-fields-row" key={player.key}>
+                    <label>Имя<input value={player.name ?? ''} onChange={(event) => updatePlayer(player.key, 'name', event.target.value)} /></label>
+                    <label>UUID<input value={player.uuid} onChange={(event) => updatePlayer(player.key, 'uuid', event.target.value)} /></label>
+                    <button type="button" aria-label={`Удалить игрока ${index + 1}`}
+                      onClick={() => setPlayers((old) => old.filter((item) => item.key !== player.key))}><Icon name="close" /></button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => {
+                  const key = nextPlayer.current++
+                  setPlayers((old) => [...old, { uuid: '', key }])
+                }}><Icon name="plus" /> Добавить игрока</button>
+              </div>}
+            </>}
+            {section === 'ending' && <textarea aria-label="Чем всё кончилось" rows={8} value={ending} onChange={(event) => setEnding(event.target.value)} />}
+            {section === 'notes' && <textarea aria-label="Заметки" rows={8} value={notes} onChange={(event) => setNotes(event.target.value)} />}
+          </fieldset>
+          {error && <p role="alert" className="notice">{error}</p>}
+        </div>
+        <div className="modal-footer">
+          {section !== 'passport' && <span className="muted">{(section === 'ending' ? ending : notes).length} симв.</span>}
           <button type="button" onClick={onClose} disabled={busy}>Отмена</button>
           <button className="primary" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
         </div>

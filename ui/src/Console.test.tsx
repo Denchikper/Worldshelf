@@ -1,0 +1,45 @@
+import '@testing-library/jest-dom/vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { invoke } from '@tauri-apps/api/core'
+import { Console } from './Console'
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
+afterEach(cleanup)
+
+const props = {
+  server: { slug: 'snow', passport: { schema: 1, name: 'Снежный сезон' }, bytes: 42, favorite: false },
+  snapshot: {
+    slug: 'snow', ready: true, running: true, error: null, uptime: 3671,
+    lines: ['first', 'second'], totalLines: 2, tps: 19.5, players: 2, maxPlayers: 20,
+    memory: null, cpu: 0, address: '127.0.0.1:25565',
+  },
+  onStop: vi.fn(), onMinimize: vi.fn(), stopping: false, error: '',
+}
+
+test('скрывает очищенные строки при сдвиге журнала и повторном открытии', () => {
+  const { rerender } = render(<Console {...props} />)
+  expect(screen.getByText('19,5')).toBeInTheDocument()
+  expect(screen.getByText('01:01:11')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Очистить' }))
+  rerender(<Console {...props} minimized />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  rerender(<Console {...props} snapshot={{ ...props.snapshot, lines: ['second', 'third'], totalLines: 3, tps: null }} />)
+  expect(screen.getByRole('log')).toHaveTextContent(/^third$/)
+  expect(screen.getByText('TPS').nextElementSibling).toHaveTextContent('—')
+})
+
+test('отправляет команду, возвращает её стрелкой и сохраняет ввод при ошибке', async () => {
+  vi.mocked(invoke).mockResolvedValueOnce(undefined).mockRejectedValueOnce('Нет связи')
+  render(<Console {...props} />)
+  const input = screen.getByLabelText('Команда сервера')
+  fireEvent.change(input, { target: { value: '/list' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }))
+  expect(invoke).toHaveBeenCalledWith('send_command', { command: 'list' })
+  await waitFor(() => expect(input).toHaveValue(''))
+  fireEvent.keyDown(input, { key: 'ArrowUp' })
+  expect(input).toHaveValue('list')
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи')
+  expect(input).toHaveValue('list')
+})

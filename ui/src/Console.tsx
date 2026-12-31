@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { errorMessage, sendCommand, type Entry, type ServerSnapshot } from './api'
+import { Cover } from './Cover'
+import { formatLoader, formatSize } from './format'
+import './Console.css'
+
+function uptime(seconds: number) {
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds % 60)]
+    .map((value) => String(value).padStart(2, '0')).join(':')
+}
+
+function Trend({ value, second }: { value: number | null; second: number }) {
+  const [points, setPoints] = useState<{ time: number; value: number }[]>([])
+  useEffect(() => {
+    if (value === null) setPoints([])
+    else setPoints((old) => [...old.filter((p) => p.time < second).slice(-19), { time: second, value }])
+  }, [value, second])
+  if (points.length < 2) return null
+  const peak = Math.max(1, ...points.map((p) => p.value))
+  const line = points.map((p, i) => `${i * 50 / (points.length - 1)},${19 - 17 * p.value / peak}`).join(' ')
+  return <svg viewBox="0 0 50 21" aria-hidden="true">
+    <polygon points={`0,21 ${line} 50,21`} fill="currentColor" opacity=".14" />
+    <polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.6" />
+  </svg>
+}
+
+function LogLine({ line }: { line: string }) {
+  const time = line.match(/^\[?(\d\d:\d\d:\d\d)\]?\s+/)
+  const tone = /\b(ERROR|FATAL)\b/.test(line) ? 'failure' : /\bWARN\b/.test(line) ? 'warning'
+    : /joined the game|Done \(/.test(line) ? 'success' : ''
+  return <div className={tone}>{time && <time>{time[1]}</time>}{line.slice(time?.[0].length)}</div>
+}
+
+export function Console({ server, snapshot, onMinimize, onStop, stopping, minimized = false, error }: {
+  server: Entry
+  snapshot: ServerSnapshot
+  onMinimize: () => void
+  onStop: () => void
+  stopping: boolean
+  minimized?: boolean
+  error: string
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const [auto, setAuto] = useState(true)
+  const [cleared, setCleared] = useState(0)
+  const [command, setCommand] = useState('')
+  const [sending, setSending] = useState(false)
+  const [commandError, setCommandError] = useState('')
+  const history = useRef<string[]>([])
+  const index = useRef(0)
+  const draft = useRef('')
+  const { running, ready, players, maxPlayers, tps, cpu, memory, lines, totalLines } = snapshot
+  const { passport } = server
+  const firstLine = totalLines - lines.length
+  const status = !running ? 'Остановлен' : stopping ? 'Остановка…' : ready ? 'В сети' : 'Запуск…'
+  const message = error || snapshot.error || commandError
+
+  useEffect(() => {
+    const element = dialog.current!
+    if (minimized) {
+      if (typeof element.close === 'function') element.close()
+      else element.open = false
+    } else if (!element.open) {
+      if (typeof element.showModal === 'function') element.showModal()
+      else element.open = true
+    }
+  }, [minimized])
+
+  useEffect(() => {
+    if (!minimized && auto && log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [auto, totalLines, minimized])
+
+  function navigate(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
+    event.preventDefault()
+    if (!index.current) draft.current = command
+    index.current = Math.max(0, Math.min(history.current.length, index.current + (event.key === 'ArrowUp' ? 1 : -1)))
+    setCommand(index.current ? history.current[history.current.length - index.current] : draft.current)
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const value = command.trim().replace(/^\//, '')
+    if (!value || sending || stopping || !running) return
+    setCommandError('')
+    if (value === 'stop') {
+      onStop()
+      return
+    }
+    setSending(true)
+    try {
+      await sendCommand(value)
+      history.current = [...history.current.slice(-49), value]
+      index.current = 0
+      setCommand('')
+    } catch (reason) {
+      setCommandError(errorMessage(reason, 'Не удалось отправить команду.'))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return <dialog ref={dialog} className="server-console" aria-label="Консоль сервера"
+    onCancel={(event) => { event.preventDefault(); onMinimize() }}>
+    <header>
+      <Cover slug={server.slug} cover={server.cover} />
+      <div>
+        <div className="console-title"><h2>{passport.name}</h2>
+          <span role="status" className={ready && running && !stopping ? 'success' : ''}>● {status}</span>
+        </div>
+        <small>{[passport.minecraft && 'Minecraft ' + passport.minecraft, formatLoader(passport.loader),
+          passport.java && 'Java ' + passport.java].filter(Boolean).join(' · ')}</small>
+      </div>
+      <button aria-label={running ? 'Свернуть консоль' : 'Закрыть консоль'} onClick={onMinimize}>{running ? '−' : '×'}</button>
+    </header>
+    <dl>
+      <div><dt>Игроки</dt><dd>{players ?? '—'}{maxPlayers != null && <small>/ {maxPlayers}</small>}</dd></div>
+      <div title="Тактов в секунду по данным сервера"><dt>TPS</dt>
+        <dd className={tps == null ? '' : tps < 15 ? 'failure' : tps < 19 ? 'warning' : 'success'}>
+          {tps == null ? '—' : tps.toLocaleString('ru', { maximumFractionDigits: 2 })}
+        </dd>
+      </div>
+      <div title="100% соответствует одному логическому ядру"><dt>CPU Java</dt>
+        <dd>{cpu == null ? '—' : Math.round(cpu) + '%'}<Trend value={cpu} second={snapshot.uptime} /></dd></div>
+      <div><dt>Память Java</dt>
+        <dd>{memory == null ? '—' : formatSize(memory)}<Trend value={memory} second={snapshot.uptime} /></dd></div>
+      <div><dt>Время работы</dt><dd>{uptime(snapshot.uptime)}</dd></div>
+    </dl>
+    <div className="console-tools">
+      <b>Консоль</b>
+      <button aria-pressed={auto} onClick={() => setAuto(!auto)}>Автопрокрутка</button>
+      <button onClick={() => setCleared(totalLines)} title="Очистить только экран">Очистить</button>
+    </div>
+    <div className="console-log" ref={log} role="log" tabIndex={0} aria-label="Вывод сервера">
+      {lines.map((line, i) => firstLine + i >= cleared && <LogLine key={firstLine + i} line={line} />)}
+    </div>
+    {running && <form onSubmit={submit}>
+      <input aria-label="Команда сервера" placeholder="Введите команду…" autoComplete="off" spellCheck={false}
+        readOnly={sending} disabled={stopping} value={command} onKeyDown={navigate}
+        onChange={(event) => { setCommand(event.target.value); index.current = 0 }} />
+      <button type="submit" disabled={!command.trim() || sending || stopping} aria-label="Отправить">↵</button>
+    </form>}
+    {message && <p role="alert">{message}</p>}
+    <footer>
+      <small>{snapshot.address}</small>
+      <button onClick={onMinimize}>{running ? 'Свернуть' : 'Закрыть'}</button>
+      {running && <button className="console-stop" disabled={stopping} onClick={onStop} aria-label="Остановить сервер">
+        {stopping ? 'Остановка…' : 'Остановить'}
+      </button>}
+    </footer>
+  </dialog>
+}
