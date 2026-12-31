@@ -1,0 +1,307 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { addScreenshot, chooseScreenshot, errorMessage, getServer, readScreenshot, type Detail, type Mod, type Side } from './api'
+import { Cover } from './Cover'
+import { CoverDialog } from './CoverDialog'
+import { countFiles, countMods, countPlayers, countPlugins, formatLoader, formatSize, formatYears } from './format'
+import { Icon } from './Icon'
+import { Modal } from './Modal'
+import { PassportForm, type PassportSection } from './PassportForm'
+
+const sides: Record<Side | 'unknown', string> = {
+  client: 'Клиент',
+  server: 'Сервер',
+  both: 'Оба',
+  unknown: 'Не указана',
+}
+type SideFilter = 'all' | keyof typeof sides
+const sideFilters = Object.entries({ all: 'Все', ...sides }) as [SideFilter, string][]
+
+function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="detail-card">
+      <div className="card-heading"><h2>{title}</h2>{action}</div>
+      {children}
+    </section>
+  )
+}
+
+function Screenshot({ slug, name, onOpen }: {
+  slug: string
+  name: string
+  onOpen: (name: string, url?: string) => void
+}) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    let current = true
+    readScreenshot(slug, name).then((image) => {
+      if (current) setUrl(image)
+    }).catch(() => {
+      if (current) setUrl('')
+    })
+    return () => { current = false }
+  }, [slug, name])
+  return (
+    <button className="screenshot" title={name} aria-label={`Открыть скриншот ${name}`}
+      onClick={() => onOpen(name, url || undefined)}>
+      {url ? <img alt="" src={url} /> : <span>{name}</span>}
+    </button>
+  )
+}
+
+function Gallery({ slug, screenshots, onAdded }: {
+  slug: string
+  screenshots: string[]
+  onAdded: (name: string) => void
+}) {
+  const [limit, setLimit] = useState(6)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [preview, setPreview] = useState<{ name: string; url?: string; error?: string }>()
+  const previewRequest = useRef(0)
+
+  async function add() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const source = await chooseScreenshot()
+      if (typeof source !== 'string') return
+      const name = await addScreenshot(slug, source)
+      if (screenshots.length >= limit) setLimit(screenshots.length + 1)
+      onAdded(name)
+    } catch (reason) {
+      setError(errorMessage(reason, 'Не удалось добавить скриншот.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function openPreview(name: string, url?: string) {
+    const request = ++previewRequest.current
+    setPreview({ name, url })
+    if (url) return
+    try {
+      const result = await readScreenshot(slug, name)
+      if (request === previewRequest.current) setPreview({ name, url: result })
+    } catch (reason) {
+      if (request === previewRequest.current) setPreview({ name, error: errorMessage(reason, 'Не удалось открыть скриншот.') })
+    }
+  }
+
+  function closePreview() {
+    previewRequest.current++
+    setPreview(undefined)
+  }
+
+  return (
+    <Card title="Скриншоты" action={
+      <button className="ghost" disabled={busy} onClick={() => void add()}><Icon name="plus" /> Добавить</button>
+    }>
+      {error && <p className="notice" role="alert">{error}</p>}
+      {screenshots.length === 0 && <p className="muted">Скриншоты ещё не добавлены.</p>}
+      <div className="screenshots">
+        {screenshots.slice(0, limit).map((name) => <Screenshot key={name} name={name} slug={slug} onOpen={openPreview} />)}
+      </div>
+      {screenshots.length > limit && <button className="ghost" onClick={() => setLimit(limit + 6)}>Показать ещё</button>}
+      {preview && <Modal title={preview.name} onClose={closePreview}>
+        {preview.url && <img className="screenshot-preview" alt={preview.name} src={preview.url} />}
+        {preview.error && <p role="alert" className="notice">{preview.error}</p>}
+        {!preview.url && !preview.error && <p role="status">Загрузка скриншота…</p>}
+        <div className="actions dialog-actions"><button onClick={closePreview}>Закрыть</button></div>
+      </Modal>}
+    </Card>
+  )
+}
+
+function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
+  const [filter, setFilter] = useState<SideFilter>('all')
+  const visible = filter === 'all' ? items : items.filter((item) => (item.side ?? 'unknown') === filter)
+  return (
+    <>
+      {mods && <div className="side-filters actions" role="group" aria-label="Сторона мода">
+        {sideFilters.map(([value, name]) => (
+          <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>
+            {name} · {value === 'all' ? items.length : items.filter((item) => (item.side ?? 'unknown') === value).length}
+          </button>
+        ))}
+      </div>}
+      <div className="detail-card table-wrap">
+        {visible.length ? <table>
+          <thead><tr><th>{mods ? 'Мод' : 'Плагин'}</th><th>Версия</th>{mods && <th>Сторона</th>}<th>Файл</th>{mods && <th>Источник</th>}</tr></thead>
+          <tbody>{visible.map((item) => (
+            <tr key={item.file}>
+              <td>{item.name || item.id || item.file.split('/').at(-1)}</td>
+              <td>{item.version || '—'}</td>
+              {mods && <td><span className={`side ${item.side ?? 'unknown'}`}>{sides[item.side ?? 'unknown']}</span></td>}
+              <td className="muted file-path">{item.file}</td>
+              {mods && <td className="muted">{item.modrinth ? 'Modrinth' : 'Архив'}</td>}
+            </tr>
+          ))}</tbody>
+        </table> : <p className="muted">Нет модов с выбранной стороной.</p>}
+      </div>
+    </>
+  )
+}
+
+const tabNames = { history: 'История', mods: 'Моды', plugins: 'Плагины', client: 'Клиент', files: 'Файлы' }
+type Tab = keyof typeof tabNames
+
+export function Server({ slug, onBack, onSaved }: { slug: string; onBack: () => void; onSaved: () => void }) {
+  const [detail, setDetail] = useState<Detail>()
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [reload, setReload] = useState(0)
+  const [tab, setTab] = useState<Tab>('history')
+  const [choosingCover, setChoosingCover] = useState(false)
+  const [editor, setEditor] = useState<PassportSection>()
+
+  useEffect(() => {
+    let current = true
+    setLoading(true)
+    setLoadError('')
+    getServer(slug).then((result) => {
+      if (current) setDetail(result)
+    }).catch((reason) => {
+      if (current) setLoadError(errorMessage(reason, 'Не удалось открыть сервер.'))
+    }).finally(() => {
+      if (current) setLoading(false)
+    })
+    return () => { current = false }
+  }, [slug, reload])
+
+  const back = <button className="ghost" onClick={onBack}><Icon name="back" /> Полка</button>
+  if (!detail) return (
+    <main className="page detail">
+      <div className="detail-top">{back}</div>
+      {loading && <p role="status" className="notice">Загрузка сервера…</p>}
+      {loadError && <div className="notice actions"><span role="alert">{loadError}</span>
+        <button onClick={() => setReload((value) => value + 1)}>Повторить</button>
+      </div>}
+    </main>
+  )
+
+  const { passport, bytes, screenshots, files, notes } = detail
+  const { mods = [], plugins = [], players = [] } = passport
+  const metadata = [passport.minecraft, formatLoader(passport.loader), passport.java !== undefined ? `Java ${passport.java}` : '', formatYears(passport.years)]
+  const tabs: Tab[] = ['history']
+  if (mods.length) tabs.push('mods')
+  if (plugins.length) tabs.push('plugins')
+  tabs.push('client', 'files')
+
+  function moveTab(event: KeyboardEvent, selected: Tab) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    const enabled = tabs.filter((id) => id !== 'client')
+    const offset = event.key === 'ArrowLeft' ? -1 : 1
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? enabled.length - 1 :
+      (enabled.findIndex((id) => id === selected) + offset + enabled.length) % enabled.length
+    const next = enabled[index]
+    event.preventDefault()
+    setTab(next)
+    document.getElementById(`tab-${next}`)?.focus()
+  }
+
+  return (
+    <main className="page detail">
+      <div className="detail-top">{back}</div>
+      <section className="hero">
+        <button className="change-cover" onClick={() => setChoosingCover(true)} aria-haspopup="dialog">
+          <Cover slug={slug} cover={detail.cover} />
+          <span>Сменить обложку</span>
+        </button>
+        <div>
+          <h1>{passport.name}</h1>
+          <p className="detail-meta muted">{metadata.filter(Boolean).join(' · ')}</p>
+          <div className="facts muted">
+            {mods.length > 0 && <span>{countMods(mods.length)}</span>}
+            {plugins.length > 0 && <span>{countPlugins(plugins.length)}</span>}
+            <span>{countPlayers(players.length)}</span>
+            <span>{formatSize(bytes)}</span>
+          </div>
+          <div className="actions">
+            <button className="primary" disabled><Icon name="play" /> Запустить</button>
+            <button disabled><Icon name="export" /> Экспорт</button>
+            <button className="ghost" onClick={() => setEditor('passport')}>Править паспорт</button>
+          </div>
+          <p className="coming muted">Запуск, клиент и экспорт появятся на этапах 5–7.</p>
+        </div>
+      </section>
+      <div className="tabs detail-tabs" role="tablist" aria-label="Разделы сервера">
+        {tabs.map((id) => (
+          <button key={id} role="tab" id={`tab-${id}`} aria-controls={id === 'client' ? undefined : 'server-panel'}
+            aria-selected={tab === id} disabled={id === 'client'} tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)} onKeyDown={(event) => moveTab(event, id)}>
+            <span className="tab-name">{tabNames[id]}</span>
+            {id === 'mods' && <span>{mods.length}</span>}
+            {id === 'plugins' && <span>{plugins.length}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="detail-panel" role="tabpanel" id="server-panel" aria-labelledby={`tab-${tab}`} tabIndex={0}>
+        {tab === 'history' && <div className="history-grid">
+          <div>
+            <Card title="Чем всё кончилось" action={<button className="ghost" onClick={() => setEditor('ending')}>Изменить</button>}>
+              <p className={passport.ending ? 'prose ending' : 'muted'}>{passport.ending || 'История пока не записана.'}</p>
+            </Card>
+            <Card title="Заметки" action={
+              <button className="ghost" onClick={() => setEditor('notes')}>
+                {!notes && <Icon name="plus" />}{notes ? 'Изменить заметки' : 'Добавить заметку'}
+              </button>
+            }>
+              <p className={notes ? 'prose' : 'muted'}>{notes || 'Заметок пока нет.'}</p>
+            </Card>
+            <Gallery slug={slug} screenshots={screenshots} onAdded={(name) => {
+              setDetail((current) => current && { ...current, screenshots: [...new Set([...current.screenshots, name])].sort() })
+            }} />
+          </div>
+          <aside>
+            <Card title="Кто играл">
+              {players.length ? <ul className="players">
+                {players.map((player, index) => (
+                  <li key={`${player.uuid}-${index}`} title={player.uuid}>
+                    <span className="player-icon" aria-hidden="true"><Icon name="players" /></span>
+                    {player.name || player.uuid}
+                  </li>
+                ))}
+              </ul> : <p className="muted">Список игроков пуст.</p>}
+            </Card>
+            <Card title="Паспорт" action={<button className="ghost" onClick={() => setEditor('passport')}>Править</button>}>
+              <dl className="passport">
+                <dt>Minecraft</dt><dd>{passport.minecraft || '—'}</dd>
+                <dt>Загрузчик</dt><dd>{formatLoader(passport.loader) || '—'}</dd>
+                <dt>Java</dt><dd>{passport.java ?? '—'}</dd>
+                <dt>Годы</dt><dd>{formatYears(passport.years) || '—'}</dd>
+                <dt>Папка</dt><dd>servers/{slug}</dd>
+              </dl>
+            </Card>
+          </aside>
+        </div>}
+        {tab === 'mods' && <Components key="mods" items={mods} mods />}
+        {tab === 'plugins' && <Components key="plugins" items={plugins} />}
+        {tab === 'files' && (
+          <Card title="Файлы сервера" action={<span className="muted">{formatSize(bytes)} · {countFiles(files.length)}</span>}>
+            {files.length ? <div className="table-wrap">
+              <table className="file-table">
+                <thead><tr><th>Путь</th><th>Размер</th></tr></thead>
+                <tbody>{files.map(({ path, bytes: size }) => <tr key={path}><td className="file-path">{path}</td><td>{formatSize(size)}</td></tr>)}</tbody>
+              </table>
+            </div> : <p className="muted">В архиве этого сервера нет файлов.</p>}
+          </Card>
+        )}
+      </div>
+      {choosingCover && <CoverDialog slug={slug} cover={detail.cover} onClose={() => setChoosingCover(false)}
+        onSaved={(cover) => {
+          setDetail((current) => current && { ...current, cover })
+          setChoosingCover(false)
+          onSaved()
+        }} />}
+      {editor && <PassportForm detail={detail} section={editor} onClose={() => setEditor(undefined)} onSaved={(saved) => {
+        setDetail((current) => ({
+          ...saved,
+          screenshots: [...new Set([...saved.screenshots, ...(current?.screenshots ?? [])])].sort(),
+        }))
+        setEditor(undefined)
+        onSaved()
+      }} />}
+    </main>
+  )
+}
