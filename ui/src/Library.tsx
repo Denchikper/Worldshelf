@@ -203,7 +203,7 @@ export function Library({ onSelect, selectedSlug, refresh = 0 }: {
       <main className={list ? 'library-grid list' : 'library-grid'}>
         {visible.map((entry) => (
           <article className="server-card" key={entry.slug}>
-            <Cover slug={entry.slug} />
+            <Cover slug={entry.slug} cover={entry.cover} />
             <div className="server-info">
               <div>
                 <h2><button className="card-link" onClick={() => onSelect(entry.slug)}>{entry.passport.name}</button></h2>

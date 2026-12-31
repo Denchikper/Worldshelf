@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { addScreenshot, chooseScreenshot, errorMessage, getServer, readScreenshot, type Detail, type Mod, type Side } from './api'
 import { Cover } from './Cover'
+import { CoverDialog } from './CoverDialog'
 import { countFiles, countMods, countPlayers, countPlugins, formatLoader, formatSize, formatYears } from './format'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
@@ -151,6 +152,7 @@ export function Server({ slug, onBack, onSaved }: { slug: string; onBack: () => 
   const [loadError, setLoadError] = useState('')
   const [reload, setReload] = useState(0)
   const [tab, setTab] = useState<Tab>('history')
+  const [choosingCover, setChoosingCover] = useState(false)
   const [editor, setEditor] = useState<PassportSection>()
 
   useEffect(() => {
@@ -202,7 +204,10 @@ export function Server({ slug, onBack, onSaved }: { slug: string; onBack: () => 
     <main className="page detail">
       <div className="detail-top">{back}</div>
       <section className="hero">
-        <Cover slug={slug} />
+        <button className="change-cover" onClick={() => setChoosingCover(true)} aria-haspopup="dialog">
+          <Cover slug={slug} cover={detail.cover} />
+          <span>Сменить обложку</span>
+        </button>
         <div>
           <h1>{passport.name}</h1>
           <p className="detail-meta muted">{metadata.filter(Boolean).join(' · ')}</p>
@@ -283,6 +288,12 @@ export function Server({ slug, onBack, onSaved }: { slug: string; onBack: () => 
           </Card>
         )}
       </div>
+      {choosingCover && <CoverDialog slug={slug} cover={detail.cover} onClose={() => setChoosingCover(false)}
+        onSaved={(cover) => {
+          setDetail((current) => current && { ...current, cover })
+          setChoosingCover(false)
+          onSaved()
+        }} />}
       {editor && <PassportForm detail={detail} section={editor} onClose={() => setEditor(undefined)} onSaved={(saved) => {
         setDetail((current) => ({
           ...saved,

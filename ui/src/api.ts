@@ -26,7 +26,7 @@ export type Passport = {
   plugins?: Mod[]
   edited?: string[]
 }
-export type Entry = { slug: string; passport: Passport; bytes: number; favorite: boolean }
+export type Entry = { slug: string; passport: Passport; bytes: number; favorite: boolean; cover?: string }
 export type Detail = Entry & { notes: string; screenshots: string[]; files: { path: string; bytes: number }[] }
 export type Edit = Pick<Passport, 'name' | 'minecraft' | 'loader' | 'java' | 'years' | 'players' | 'ending'> & {
   notes: string
@@ -71,10 +71,18 @@ export function chooseSource(directory: boolean) {
   })
 }
 
-export function chooseScreenshot() {
+export function setCover(slug: string, choice: { preset?: string; source?: string }) {
+  return invoke<Entry>('set_cover', { payload: { slug, ...choice } })
+}
+
+export function previewCover(source: string) {
+  return invoke<string>('preview_cover', { payload: { source } })
+}
+
+export function chooseScreenshot(title = 'Выберите скриншот') {
   return open({
     multiple: false,
-    title: 'Выберите скриншот',
+    title,
     filters: [{ name: 'PNG и JPEG', extensions: ['png', 'jpg', 'jpeg'] }],
   })
 }
