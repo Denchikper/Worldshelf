@@ -1,0 +1,98 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Worldshelf • Архив</title>
+<style>
+*{box-sizing:border-box}body{margin:0}#app,dialog{font:14px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif;color:#f1f0ea;background:#0f1638;--dim:#aab4d6;--line:#303b64;--gold:#ffb938}#app{padding:0 4% 28px}header,.row,button,label,footer,nav{display:flex;align-items:center;gap:8px}header{padding:19px 0;border-bottom:1px solid var(--line);margin-bottom:24px}strong{font-size:21px;letter-spacing:-.8px;margin-right:auto}img{width:34px;border-radius:8px}button,input{font:inherit;color:inherit;background:none;border:none}button,label{font-size:13px;font-weight:550;cursor:pointer;border-radius:8px;padding:0 13px;height:36px;border:1px solid var(--line);justify-content:center}button:hover,label:focus-within{background:#283666}button.primary{background:var(--gold);color:#17192d;border:none;font-weight:700}svg{width:16px;height:16px;flex:none}nav{gap:20px}nav button{padding:0;border:none;border-radius:0;color:var(--dim);border-bottom:2px solid transparent}nav .active{color:var(--gold);border-color:currentColor}span,footer,small{color:var(--dim)}label{cursor:text;color:var(--dim);margin-left:auto;background:#0b1230;width:clamp(150px,22vw,280px)}input{width:100%;outline:none;font-weight:400}input::placeholder{color:#939ec1}.views{gap:0;display:flex}.views button{padding:9px;border-radius:8px 0 0 8px}.views button+button{border-radius:0 8px 8px 0;border-left:none}.active{background:#25325e}nav .active{background:none}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}article{position:relative;background:#1a2350;border-radius:13px;overflow:hidden;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff0b}article:hover{background:#202d5c;outline:1px solid #536394}canvas{display:block;width:100%;aspect-ratio:2.25;image-rendering:pixelated}.star{position:absolute;right:9px;top:9px;width:30px;height:30px;border:0;background:#0a102cbf;color:white}.fav{color:var(--gold)}.fav svg{fill:currentColor}.info{padding:14px 16px}h2{font-size:clamp(15px,1.5vw,19px);margin:0 0 6px;letter-spacing:-.35px}footer{margin-top:14px;padding-top:11px;border-top:1px solid #ffffff17;font-size:12px;gap:6px}footer small{margin-left:auto;font-size:inherit}footer svg{width:14px}.list{grid-template-columns:1fr;gap:8px}.list article{display:flex;align-items:center;padding:9px;gap:14px}.list canvas{width:114px;border-radius:6px}.list .info{padding:0;flex:1;display:flex;align-items:center;gap:16px;margin-right:46px}.list footer{margin:0 0 0 auto;padding:0;border:none;gap:8px}.list .star{top:calc(50% - 15px)}dialog{width:min(420px,94%);border:1px solid var(--line);border-radius:16px;padding:24px}dialog::backdrop{background:#020621ad}dialog button{margin:16px 0 0 auto}p{line-height:1.55}.empty{grid-column:1/-1;padding:40px;text-align:center}
+
+@media(max-width:900px){#app{padding:0 16px 18px}main{gap:12px}.info{padding:12px;font-size:12px}nav{gap:14px}header{margin-bottom:16px}.list .info{display:block}.list footer{margin-top:6px}.list small{margin-left:4px}}
+@media(max-width:670px){main{grid-template-columns:repeat(2,minmax(0,1fr))}header button{padding:0 9px}header b{display:none}.row{flex-wrap:wrap}nav{width:100%}label{flex:1}strong{font-size:18px}.list canvas{width:70px}.list article{gap:8px}}
+@media(max-width:480px){main{grid-template-columns:1fr}.info{font-size:14px}h2{font-size:17px}.list canvas{display:none}header{gap:6px}img{width:28px}.list h2{font-size:15px}}
+
+header{gap:10px;margin-bottom:5px;padding:17px 0;border:0}
+header strong{margin-right:10px}
+header label{flex:1;max-width:520px;margin:0 auto;background:#192249;border-color:#2b365f}
+header label:focus-within{border-color:var(--gold)}
+.more{position:relative}
+#more{padding:9px}
+#export{position:absolute;z-index:2;right:0;top:42px;white-space:nowrap;background:#25325e;box-shadow:0 6px 16px #06091b99}
+#export[hidden]{display:none}
+nav{margin-right:auto;gap:22px}
+nav button{font-size:14px}
+.row{border-bottom:1px solid var(--line);gap:14px}
+#sort,.views button{border:0;height:30px;margin-bottom:7px;padding:0 8px;color:var(--dim)}
+.views .active{color:white;border-radius:6px}
+nav button{height:39px;padding-bottom:7px;margin-bottom:-1px}
+@media(max-width:670px){header{flex-wrap:wrap;gap:8px;margin-bottom:0}header label{order:5;flex-basis:100%;max-width:none;margin-top:6px}header strong{margin-right:auto}nav{width:auto;gap:12px}.row{gap:6px}nav button{font-size:13px}}
+@media(max-width:460px){#sort{font-size:0;gap:0;padding:0 4px}.views button{padding:0 5px}nav button{gap:4px}nav{gap:9px}}
+@media(max-width:360px){nav span{display:none}header strong{font-size:16px}header{gap:5px}}
+</style>
+<div><div id="app"><header><img src="../../assets/worldshelf-icon.png" alt=""><strong>Worldshelf</strong><label data-i="search"><input type="search" placeholder="Поиск" aria-label="Поиск серверов"></label><button class="primary" id="add" data-i="plus">Добавить<b>сервер</b></button><div class="more"><button id="more" aria-label="Действия с архивом" aria-expanded="false"><svg viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button><button hidden id="export" data-i="out">Экспорт архива</button></div></header>
+<div class="row"><nav><button class="active" id="all">Все серверы <span>6</span></button><button id="favorites">Избранное <span></span></button></nav><button id="sort" aria-label="Сортировка по году или имени" data-i="sort">По году</button><div class="views"><button class="active" data-i="grid" aria-label="Сетка"></button><button data-i="list" aria-label="Список"></button></div></div>
+<main></main><dialog><section></section><button onclick="this.parentNode.close()">Закрыть</button></dialog></div></div>
+<script>
+const paths={out:'M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6',plus:'M4 12h16M12 4v16',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',list:'M4 5h16M4 12h16M4 19h16',sort:'M3 5h11M3 10h8M3 15h5M18 5v15m-4-4 4 4 4-4',star:'M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z',user:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a7 5 0 0 1 14 0v2M17 5q6 4 0 7m1 3q4 1 4 6'};
+const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>', $=s=>document.querySelector(s);
+document.querySelectorAll('[data-i]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.i)));
+const data=[
+['Снежный сезон','26.4.1 · Paper','6 плагинов',2026,10,'3,2 ГБ',true],
+['Выживание с друзьями','1.20.1 · Fabric','24 мода',2025,8,'8,7 ГБ',false],
+['Красные пески','1.21 · Vanilla','',2024,5,'1,4 ГБ',false],
+['Техносборка','1.19.2 · Forge','112 модов',2023,6,'12,6 ГБ',true],
+['Вишнёвый край','1.20 · Fabric','18 модов',2023,4,'2,1 ГБ',false],
+['Самый первый','1.12.2 · Vanilla','',2018,3,'860 МБ',false]];
+function landscape(canvas,n){
+const c=canvas.getContext('2d');let seed=304+n*7;
+const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
+const [sky,haze,far,mid,dark,light,soil]=[
+['#4559ac','#f6a8a2','#918bd5','#4f65af','#162c60','#d7ecff','#688cd2'],
+['#409bd3','#fff5b0','#77b6b0','#3d8e86','#153f41','#a5d94b','#55953d'],
+['#dc6052','#ffda7c','#da7054','#aa4540','#59243a','#ffb54f','#d36333'],
+['#291e55','#ff795f','#a04469','#5e355e','#191838','#9a6280','#46335c'],
+['#9b85dc','#ffd6c7','#c78abc','#90589c','#422c61','#ffacd3','#b85b99'],
+['#307ac2','#96edeb','#559dbb','#306887','#113953','#72c861','#317c58']][n];
+for(let y=0;y<52;y+=2){box(0,y,180,2,sky);c.globalAlpha=y/52;box(0,y,180,2,haze)}c.globalAlpha=1;
+let sx=[121,51,119,42,99,68][n];box(sx,12,13,13,'#fff6bd');box(sx-3,9,19,19,'#fff9c224');
+for(let i=0;i<14;i++){let x=rand()*180,y=rand()*27;box(x,y,rand()*25+6,2,'#fff4db52');box(x+6,y-2,rand()*10,2,'#fff4db45')}
+for(let j=0;j<2;j++)for(let x=0;x<180;x+=3){
+let y=39+j*10- Math.abs(Math.sin(x*.042+j*4+n))* (n===2?14:20)-rand()*3+5*Math.sin(x*.1+n);if(n===2)y=Math.round(y/10)*10;
+box(x,y,3,60,j?mid:far);if(n===0&&y<24)box(x,y,3,25-y+rand()*5,'#ffd9e2')}
+function tree(x,y,h){box(x-1,y-h,3,h,'#382538');for(let i=0;i<4;i++){let w=Math.ceil(h*(.10+i*.045)),t=y-h+i*h*.17;box(x-w,t,w*2,h*.23,dark);box(x-w,t,w,h*.15,mid);if(n===0)box(x-w,t,w*2,2,light)}}
+for(let x=0;x<180;x+=4)if(n!==2&&n!==3)tree(x,54,9+rand()*15);
+box(0,52,180,28,mid);for(let i=0;i<120;i++)box(rand()*180,52+rand()*28,rand()*11,1,rand()<.5?'#ffeac458':'#11245c40');
+for(let x=0;x<180;x+=4){let y=53+Math.floor(18*Math.exp(-(((x-sx)/41)**2))+rand()*3);box(x,y,4,30,soil);box(x,y,4,4+rand()*3,light);box(x,y+9,4,20,dark)}
+if(n===2){for(let x of [18,43,157]){box(x,36,5,24,dark);box(x-5,45,14,4,dark);box(x-5,39,3,8,dark);box(x+7,42,3,6,dark)}}
+else if(n===3){for(let x=66;x<167;x+=13){let y=21+rand()*22;box(x,y,13,17+y,dark);box(x+3,y-10,5,12,dark);box(x+3,y-10,5,2,'#ff8562');for(let i=0;i<4;i++)box(x+3,y+4+i*5,6,2,rand()>.4?'#ffbf57':soil)}}
+else if(n===4){for(let x of [12,35,147,172]){box(x,23,5,39,dark);for(let i=0;i<32;i++)box(x+rand()*36-21,rand()*20+11,12,8,[soil,light,'#ffe0ed'][i%3])}}
+else {for(let x of [2,17,158,174])tree(x,63,31+rand()*23)}
+if(n===0||n===1||n===5){
+let x=n===0?47:110;box(x,39,34,17,'#69383a');box(x+21,39,13,17,'#41283a');box(x+24,24,4,14,'#48273a');
+for(let i=0;i<7;i++){box(x-4+i*2,39-i*2,42-i*4,3,'#39243b');box(x-4+i*2,38-i*2,3,2,light);box(x+35-i*2,38-i*2,3,2,light)}box(x+9,25,17,2,light);
+for(let a of [3,14,25]){box(x+a,44,5,7,'#ffae43');box(x+a,44,3,5,'#fff2a1')}box(x+9,46,4,10,'#311f32')}
+if(n===0||n===4)for(let i=0;i<75;i++)box(rand()*180,rand()*75,1,1,'#fff3eaab')
+}
+let only=false,order=0;const main=$('main'),input=$('input');
+function show(title,description){$('section').innerHTML='<h2>'+title+'</h2><p>'+description+'</p>';$('dialog').showModal()}
+function draw(){
+$('#favorites span').textContent=data.filter(d=>d[6]).length;
+main.replaceChildren();
+const ids=data.map((_,i)=>i).filter(i=>(!only||data[i][6])&&data[i].slice(0,4).join(' ').toLowerCase().includes(input.value.trim().toLowerCase()));
+if(order)ids.sort((a,b)=>data[a][0].localeCompare(data[b][0],'ru'));
+for(let i of ids){const [title,ver,mods,year,players,size,fav]=data[i],el=document.createElement('article');
+el.tabIndex=0;el.innerHTML='<canvas width="180" height="80"></canvas><button class="star '+(fav?'fav':'')+'" aria-label="Избранное" aria-pressed="'+fav+'">'+icon('star')+'</button><div class="info"><div><h2>'+title+'</h2><span>'+ver+(mods?' · '+mods:'')+'</span></div><footer>'+year+'　'+icon('user')+players+'<small>'+size+'</small></footer></div>';
+el.querySelector('button').onclick=e=>{e.stopPropagation();data[i][6]=!fav;draw()};
+el.onclick=()=>show(title,[ver,mods,year,players+(players<5?' игрока':' игроков'),size].filter(Boolean).join(' · '));
+el.onkeydown=e=>{if(e.target===el&&e.key==='Enter')el.click()};main.append(el);landscape(el.querySelector('canvas'),i)}
+if(!ids.length)main.innerHTML='<div class="empty">'+(input.value?'Ничего не найдено':'Нажмите звезду на обложке, чтобы добавить сервер в избранное')+'</div>'
+}
+input.oninput=draw;input.placeholder=innerWidth<520?"Поиск":"Поиск серверов";
+for(let b of document.querySelectorAll('nav button'))b.onclick=()=>{only=b.id==='favorites';$('#all').classList.toggle('active',!only);$('#favorites').classList.toggle('active',only);draw()};
+$('#sort').onclick=e=>{order=1-order;$('#sort').innerHTML=icon('sort')+(order?'По имени':'По году');draw()};
+for(let b of document.querySelectorAll('.views button'))b.onclick=()=>{$('.views .active').classList.remove('active');b.classList.add('active');main.classList.toggle('list',b.dataset.i==='list')};
+$('#add').onclick=()=>show('Добавить сервер','Источник — папка сервера или ZIP-архив. В макете импорт отключён.');
+const menu=$('#export'), more=$('#more');
+function toggleMenu(open){menu.hidden=!open; more.setAttribute('aria-expanded',String(open))}
+more.onclick=()=>toggleMenu(menu.hidden);
+document.addEventListener('click',e=>{if(!more.contains(e.target))toggleMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){toggleMenu(false);more.focus()}});
+$('#export').onclick=()=>show('Экспорт архива','В архив войдут все 6 серверов. В макете файлы не создаются.');
+draw()
+</script></html>

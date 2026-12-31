@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Страница сервера</title>
+<meta name="claude:search" content="Макет страницы сервера в приложении-архиве серверов Minecraft Worldshelf. Обложка, кнопка запуска с окном согласия с EULA, вкладки История, Моды, Клиент и Файлы. Тёмная ночная палитра с деревянной полкой и янтарным акцентом.">
+<style>body{color-scheme:dark}</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0F1638; --card: #1A2350; --card-2: #212B5C; --amber: #FFB938; --wood: #B8672E;
+    --ok: #7CBF3A; --link: #35B7E8; --text: #F1F0EA; --muted: #9BA3C7;
+    --line: rgba(155,163,199,.16); --r: 16px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Inter, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .page { max-width: 1200px; margin: 0 auto; padding: 24px 32px 48px; }
+
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+  .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px;
+          border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 500; }
+  .back:hover { background: var(--card); color: var(--text); }
+  .top .spacer { flex: 1; }
+
+  .btn { border: 0; border-radius: 10px; min-height: 44px; padding: 0 18px; font-weight: 600; background: var(--card); }
+  .btn:hover { background: var(--card-2); }
+  .btn-primary { background: var(--amber); color: var(--bg); padding: 0 26px; display: inline-flex; align-items: center; gap: 10px; }
+  .btn-primary:hover { background: #FFC85E; }
+  .btn-ghost { background: transparent; color: var(--link); padding: 0 12px; font-weight: 500; }
+  .btn-ghost:hover { background: var(--card); }
+
+  /* Hero */
+  .hero { display: grid; grid-template-columns: 380px 1fr; gap: 32px; align-items: end; }
+  .cover { height: 230px; border-radius: var(--r); background: #2B3566; position: relative; overflow: hidden; }
+  .cover i { position: absolute; display: block; }
+  h1 { font-size: 36px; line-height: 1.15; margin: 0 0 8px; letter-spacing: -.01em; }
+  .meta { color: var(--muted); font-size: 16px; }
+  .meta b { color: var(--text); font-weight: 500; }
+  .years { color: var(--link); }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 24px; color: var(--muted); font-size: 14px; }
+  .facts span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 2px; background: var(--wood); margin-right: 8px; vertical-align: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .shelf { height: 14px; border-radius: 4px; background: var(--wood); box-shadow: 0 10px 20px rgba(0,0,0,.35); margin: 28px 0 0; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; margin: 28px 0 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tab { border: 0; background: none; color: var(--muted); padding: 12px 16px; min-height: 48px; font-weight: 600;
+         border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--amber); }
+  .tab .count { color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .panel[hidden] { display: none; }
+
+  .grid { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
+  .card { background: var(--card); border-radius: var(--r); padding: 20px; }
+  .card + .card { margin-top: 16px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  h2 { font-size: 17px; margin: 0; font-weight: 600; }
+  .ending { font-size: 17px; line-height: 1.6; margin: 0; }
+  .note { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .note:first-of-type { border-top: 0; padding-top: 0; }
+  .note time { color: var(--muted); font-size: 14px; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .shot { aspect-ratio: 16 / 10; border-radius: 10px; position: relative; overflow: hidden; }
+  .shot i { position: absolute; display: block; }
+
+  .players { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .players li { display: flex; align-items: center; gap: 12px; }
+  .head { width: 32px; height: 32px; border-radius: 6px; display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr); overflow: hidden; flex: none; }
+  .head span { display: block; }
+  .players small { color: var(--muted); margin-left: auto; font-size: 13px; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; text-align: right; }
+  .auto { color: var(--muted); font-size: 12px; margin-left: 6px; }
+
+  /* Mods */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+  .chip { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 99px; min-height: 36px; padding: 0 14px; font-weight: 500; font-size: 14px; }
+  .chip[aria-pressed="true"] { border-color: var(--amber); color: var(--text); }
+  .notice { display: flex; gap: 12px; align-items: center; background: rgba(53,183,232,.08); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; color: var(--muted); font-size: 14px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 0 12px 10px; white-space: nowrap; }
+  td { padding: 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+  td:first-child, th:first-child { padding-left: 0; }
+  td.name { font-weight: 500; white-space: normal; }
+  td.file { color: var(--muted); font-size: 13px; }
+  .side { display: inline-block; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; background: rgba(155,163,199,.14); color: var(--muted); }
+  .side.client { background: rgba(53,183,232,.14); color: var(--link); }
+  .side.server { background: rgba(184,103,46,.22); color: #E39A62; }
+  .more { color: var(--muted); padding-top: 14px; font-size: 14px; }
+
+  /* Client */
+  .empty { text-align: center; padding: 48px 24px; }
+  .empty h2 { font-size: 20px; margin-bottom: 8px; }
+  .empty p { color: var(--muted); max-width: 520px; margin: 0 auto 20px; }
+  .exports { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .exports p { color: var(--muted); margin: 6px 0 16px; font-size: 14px; }
+
+  /* Files */
+  .tree { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .tree li { display: grid; grid-template-columns: 1fr 120px; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .tree li:first-child { border-top: 0; }
+  .tree .size { color: var(--muted); text-align: right; }
+  .bar { height: 6px; border-radius: 99px; background: var(--bg); margin-top: 6px; overflow: hidden; }
+  .bar b { display: block; height: 100%; background: var(--wood); border-radius: 99px; }
+  .ok { color: var(--ok); display: flex; align-items: center; gap: 8px; font-weight: 500; }
+
+  /* EULA dialog */
+  dialog { border: 0; border-radius: var(--r); background: var(--card); color: var(--text); padding: 28px; max-width: 440px; width: calc(100% - 32px); }
+  dialog::backdrop { background: rgba(8,12,32,.7); }
+  dialog h2 { font-size: 20px; margin-bottom: 8px; }
+  dialog p { color: var(--muted); margin: 0 0 16px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 24px; }
+  .check input { width: 20px; height: 20px; accent-color: var(--amber); margin: 2px 0 0; flex: none; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; }
+  .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+
+  @media (max-width: 900px) {
+    .hero, .grid, .exports { grid-template-columns: 1fr; }
+    .cover { height: 200px; }
+  }
+  @media (max-width: 560px) {
+    .page { padding: 16px 16px 40px; }
+    h1 { font-size: 28px; }
+    .shots { grid-template-columns: repeat(2, 1fr); }
+    .note { grid-template-columns: 1fr; gap: 2px; }
+    .top .btn { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <button class="back" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Полка
+    </button>
+    <div class="spacer"></div>
+    <button class="btn" type="button">Открыть папку</button>
+  </div>
+
+  <section class="hero">
+    <div class="cover" aria-hidden="true">
+      <i style="left:0;right:0;bottom:0;height:42px;background:#E8ECFA"></i>
+      <i style="left:0;right:0;bottom:42px;height:10px;background:#C9D2EE"></i>
+      <i style="left:22%;width:44%;bottom:52px;height:46px;background:#6B4330"></i>
+      <i style="left:18%;width:52%;bottom:98px;height:16px;background:#E8ECFA"></i>
+      <i style="left:38%;width:12%;bottom:52px;height:26px;background:#2B3566"></i>
+      <i style="left:72%;width:8%;bottom:52px;height:22px;background:#6B4330"></i>
+      <i style="left:66%;width:20%;bottom:74px;height:40px;background:#E8ECFA"></i>
+      <i style="left:70%;width:12%;bottom:114px;height:22px;background:#E8ECFA"></i>
+      <i style="left:8%;width:6px;top:30px;height:6px;background:#F1F0EA"></i>
+      <i style="left:56%;width:6px;top:56px;height:6px;background:#F1F0EA"></i>
+      <i style="left:84%;width:6px;top:24px;height:6px;background:#F1F0EA"></i>
+      <i style="left:30%;width:6px;top:84px;height:6px;background:#F1F0EA"></i>
+      <i style="left:44%;width:8px;bottom:62px;height:8px;background:#FFB938"></i>
+    </div>
+    <div>
+      <h1>Снежный сезон</h1>
+      <div class="meta"><b>1.19.2</b> · Forge 43.3.0 · Java 17 · <span class="years">2024</span></div>
+      <div class="facts"><span>61 мод</span><span>5 игроков</span><span>4,2 ГБ</span><span>Последний запуск 12 марта</span></div>
+      <div class="actions">
+        <button class="btn btn-primary" type="button" id="launch">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+          Запустить
+        </button>
+        <button class="btn" type="button">Экспорт</button>
+        <button class="btn btn-ghost" type="button">Править паспорт</button>
+      </div>
+    </div>
+  </section>
+  <div class="shelf" aria-hidden="true"></div>
+
+  <div class="tabs" role="tablist" aria-label="Разделы сервера">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="p-history" id="t-history">История</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-mods" id="t-mods">Моды<span class="count">61</span></button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-client" id="t-client">Клиент</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-files" id="t-files">Файлы</button>
+  </div>
+
+  <!-- История -->
+  <div class="panel" role="tabpanel" id="p-history" aria-labelledby="t-history">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-head"><h2>Чем всё кончилось</h2><button class="btn btn-ghost" type="button">Изменить</button></div>
+          <p class="ending">Достроили ледяной дворец к Новому году, а потом Forge обновился и половина модов перестала грузиться. Решили не чинить и оставить мир таким, как есть.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Заметки</h2><button class="btn btn-ghost" type="button">+ Заметка</button></div>
+          <div class="note"><time>14 янв 2024</time><div>Координаты дворца: −320 / 64 / 1180. Портал в Незер рядом с деревней.</div></div>
+          <div class="note"><time>2 янв 2024</time><div>Для входа нужен мод Create 0.5.1, с новой версией мир падает.</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Скриншоты</h2><button class="btn btn-ghost" type="button">+ Добавить</button></div>
+          <div class="shots">
+            <div class="shot" style="background:#2B3566"><i style="left:0;right:0;bottom:0;height:30%;background:#E8ECFA"></i><i style="left:30%;width:30%;bottom:30%;height:40%;background:#BFD7F2"></i></div>
+            <div class="shot" style="background:#1F2B55"><i style="left:0;right:0;bottom:0;height:24%;background:#C9D2EE"></i><i style="left:60%;width:22%;bottom:24%;height:30%;background:#6B4330"></i><i style="left:55%;width:32%;bottom:54%;height:12%;background:#E8ECFA"></i></div>
+            <div class="shot" style="background:#3A2F5C"><i style="left:0;right:0;bottom:0;height:36%;background:#5C3A2A"></i><i style="left:20%;width:12%;bottom:36%;height:12%;background:#FFB938"></i></div>
+            <div class="shot" style="background:#24346B"><i style="left:0;right:0;bottom:0;height:20%;background:#E8ECFA"></i><i style="left:10%;width:18%;bottom:20%;height:44%;background:#7CBF3A"></i></div>
+            <div class="shot" style="background:#2B3566"><i style="left:0;right:0;bottom:0;height:28%;background:#BFD7F2"></i></div>
+            <div class="shot" style="background:#1A2350;outline:1px dashed var(--line);outline-offset:-1px;display:grid;place-items:center;color:var(--muted);font-size:13px">+ ещё 14</div>
+          </div>
+        </div>
+      </div>
+      <aside>
+        <div class="card">
+          <div class="card-head"><h2>Кто играл</h2></div>
+          <ul class="players">
+            <li><span class="head" aria-hidden="true" style="background:#6B4330"><span style="grid-area:3/1/4/2;background:#F1F0EA"></span><span style="grid-area:3/4/4/5;background:#F1F0EA"></span><span style="grid-area:1/1/2/5;background:#3D2416"></span></span>Snowfox<small>владелец</small></li>
+            <li><span class="head" aria-hidden="true" style="background:#C9946B"><span style="grid-area:3/1/4/2;background:#1F3D55"></span><span style="grid-area:3/4/4/5;background:#1F3D55"></span><span style="grid-area:1/1/2/5;background:#E3C25A"></span></span>Kirpich_42</li>
+            <li><span class="head" aria-hidden="true" style="background:#8A5A3B"><span style="grid-area:3/1/4/2;background:#7CBF3A"></span><span style="grid-area:3/4/4/5;background:#7CBF3A"></span><span style="grid-area:1/1/3/5;background:#1B1B1B"></span></span>Mira</li>
+            <li><span class="head" aria-hidden="true" style="background:#D8A982"><span style="grid-area:3/1/4/2;background:#3A2F5C"></span><span style="grid-area:3/4/4/5;background:#3A2F5C"></span><span style="grid-area:1/1/2/5;background:#B8672E"></span></span>Tundra</li>
+            <li><span class="head" aria-hidden="true" style="background:#7A8CA8"><span style="grid-area:3/1/4/2;background:#F1F0EA"></span><span style="grid-area:3/4/4/5;background:#F1F0EA"></span><span style="grid-area:1/1/2/5;background:#4A5670"></span></span>Lyokha</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Паспорт</h2><button class="btn btn-ghost" type="button">Править</button></div>
+          <dl>
+            <dt>Minecraft</dt><dd>1.19.2</dd>
+            <dt>Загрузчик</dt><dd>Forge 43.3.0</dd>
+            <dt>Java</dt><dd>17<span class="auto">авто</span></dd>
+            <dt>Годы</dt><dd>2024</dd>
+            <dt>В архиве с</dt><dd>30 дек 2026</dd>
+            <dt>Папка</dt><dd><a href="#">servers/Снежный сезон</a></dd>
+          </dl>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Моды -->
+  <div class="panel" role="tabpanel" id="p-mods" aria-labelledby="t-mods" hidden>
+    <div class="toolbar">
+      <button class="chip" type="button" aria-pressed="true">Все · 61</button>
+      <button class="chip" type="button" aria-pressed="false">Клиент · 9</button>
+      <button class="chip" type="button" aria-pressed="false">Сервер · 4</button>
+      <button class="chip" type="button" aria-pressed="false">Оба · 48</button>
+    </div>
+    <div class="notice">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#35B7E8" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+      3 мода не нашлись на Modrinth. Их файлы сохранены в архиве, сторону можно указать вручную.
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Мод</th><th>Версия</th><th>Сторона</th><th>Источник</th></tr></thead>
+          <tbody>
+            <tr><td class="name">Create</td><td>0.5.1.f</td><td><span class="side">оба</span></td><td><a href="#">Modrinth</a></td></tr>
+            <tr><td class="name">JourneyMap</td><td>5.9.7</td><td><span class="side client">клиент</span></td><td><a href="#">Modrinth</a></td></tr>
+            <tr><td class="name">Snow! Real Magic!</td><td>8.0.1</td><td><span class="side">оба</span></td><td><a href="#">Modrinth</a></td></tr>
+            <tr><td class="name">Embeddium</td><td>0.2.12</td><td><span class="side client">клиент</span></td><td><a href="#">Modrinth</a></td></tr>
+            <tr><td class="name">FTB Chunks</td><td>1902.3.19</td><td><span class="side">оба</span></td><td><a href="#">Modrinth</a></td></tr>
+            <tr><td class="name">Spark</td><td>1.10.38</td><td><span class="side server">сервер</span></td><td><a href="#">Modrinth</a></td></tr>
+            <tr><td class="name">winter-decor</td><td>2.1</td><td><span class="side">не указана</span></td><td class="file">только файл</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="more">и ещё 54 мода</div>
+    </div>
+  </div>
+
+  <!-- Клиент -->
+  <div class="panel" role="tabpanel" id="p-client" aria-labelledby="t-client" hidden>
+    <div class="card empty">
+      <h2>Клиентская часть не загружена</h2>
+      <p>Добавьте папку игры или zip, с которыми играли на этом сервере. Тогда друзьям можно будет отдать готовую сборку.</p>
+      <button class="btn btn-primary" type="button">Загрузить папку или zip</button>
+    </div>
+    <div class="exports">
+      <div class="card">
+        <h2>Полный экспорт</h2>
+        <p>Всё как есть: сервер, мир, клиент. Для себя или для переноса на хостинг.</p>
+        <button class="btn" type="button">Экспортировать</button>
+      </div>
+      <div class="card">
+        <h2>Для друзей</h2>
+        <p>Только моды, их конфиги, ресурспаки и версии. Без логов, скриншотов и личных настроек. Перед экспортом покажем список файлов.</p>
+        <button class="btn" type="button" disabled style="opacity:.5;cursor:not-allowed">Сначала загрузите клиент</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Файлы -->
+  <div class="panel" role="tabpanel" id="p-files" aria-labelledby="t-files" hidden>
+    <div class="grid">
+      <div class="card">
+        <div class="card-head"><h2>server/</h2><span style="color:var(--muted);font-size:14px">4,2 ГБ · 12 840 файлов</span></div>
+        <ul class="tree">
+          <li><div>world/<div class="bar"><b style="width:69%"></b></div></div><span class="size">2,9 ГБ</span></li>
+          <li><div>mods/<div class="bar"><b style="width:10%"></b></div></div><span class="size">410 МБ</span></li>
+          <li><div>libraries/<div class="bar"><b style="width:8%"></b></div></div><span class="size">350 МБ</span></li>
+          <li><div>logs/<div class="bar"><b style="width:1%"></b></div></div><span class="size">38 МБ</span></li>
+          <li><div>config/<div class="bar"><b style="width:1%"></b></div></div><span class="size">12 МБ</span></li>
+          <li><div>forge-1.19.2-43.3.0.jar</div><span class="size">8 МБ</span></li>
+          <li><div>server.properties</div><span class="size">2 КБ</span></li>
+        </ul>
+      </div>
+      <aside>
+        <div class="card">
+          <div class="card-head"><h2>Целостность</h2></div>
+          <div class="ok">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            Все файлы на месте
+          </div>
+          <p style="color:var(--muted);font-size:14px;margin:6px 0 16px">Проверено 30 декабря по хешам из files.json.</p>
+          <button class="btn" type="button">Проверить снова</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<dialog id="eula" aria-labelledby="eula-title">
+  <h2 id="eula-title">Запуск сервера</h2>
+  <p>Сервер запустится на копии мира, архив не изменится. Чтобы запустить сервер Minecraft, нужно принять лицензию Mojang.</p>
+  <label class="check"><input type="checkbox" id="agree"><span>Я принимаю <a href="#">EULA Minecraft</a></span></label>
+  <div class="dialog-actions">
+    <button class="btn" type="button" id="cancel">Отмена</button>
+    <button class="btn btn-primary" type="button" id="go" disabled>Запустить</button>
+  </div>
+</dialog>
+
+<script>
+  const tabs = document.querySelectorAll('[role="tab"]');
+  tabs.forEach(tab => tab.addEventListener('click', () => {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on);
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+  }));
+  document.querySelectorAll('.chip').forEach(chip => chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === chip));
+  }));
+  const dlg = document.getElementById('eula'), agree = document.getElementById('agree'), go = document.getElementById('go');
+  document.getElementById('launch').addEventListener('click', () => { agree.checked = false; go.disabled = true; dlg.showModal(); });
+  document.getElementById('cancel').addEventListener('click', () => dlg.close());
+  agree.addEventListener('change', () => { go.disabled = !agree.checked; });
+  go.addEventListener('click', () => dlg.close());
+</script>
+</body>
+</html>
