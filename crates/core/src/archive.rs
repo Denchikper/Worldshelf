@@ -1,0 +1,298 @@
+use crate::{index, Loader, Passport, Player, Years};
+use anyhow::{bail, ensure, Context, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{
+    fs::{self, File},
+    io::{BufReader, ErrorKind},
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+use tempfile::NamedTempFile;
+
+#[derive(Debug, Serialize)]
+pub struct Entry {
+    pub slug: String,
+    pub passport: Passport,
+    pub bytes: u64,
+    pub favorite: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Detail {
+    #[serde(flatten)]
+    pub entry: Entry,
+    pub notes: String,
+    pub screenshots: Vec<String>,
+    pub files: Vec<ArchivedFile>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ArchivedFile {
+    pub path: String,
+    #[serde(rename(deserialize = "size"))]
+    pub bytes: u64,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct ServerList {
+    pub servers: Vec<Entry>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Edit {
+    pub name: String,
+    pub minecraft: Option<String>,
+    pub loader: Option<Loader>,
+    pub java: Option<u8>,
+    pub years: Option<Years>,
+    #[serde(default)]
+    pub players: Vec<Player>,
+    pub ending: Option<String>,
+    pub notes: String,
+}
+
+#[derive(Deserialize)]
+struct StoredPassport {
+    #[serde(flatten)]
+    passport: Passport,
+    #[serde(default)]
+    notes: String,
+    #[serde(default)]
+    favorite: bool,
+}
+
+// Serialize read-modify-write operations, including their index updates.
+static PASSPORT_WRITE: Mutex<()> = Mutex::new(());
+
+fn validate_name(name: &str) -> Result<()> {
+    ensure!(
+        !name.is_empty() && !matches!(name, "." | "..") && !name.contains(['/', '\\', ':', '\0']),
+        "Недопустимый компонент пути: {name}"
+    );
+    Ok(())
+}
+
+// The parent is canonical. Check both the directory entry and its resolved path.
+fn child(parent: &Path, name: &str, directory: bool) -> Result<Option<PathBuf>> {
+    validate_name(name)?;
+    let path = parent.join(name);
+    let kind = match fs::symlink_metadata(&path) {
+        Ok(meta) => meta.file_type(),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error).with_context(|| format!("Не удалось открыть {name}")),
+    };
+    ensure!(
+        if directory {
+            kind.is_dir()
+        } else {
+            kind.is_file()
+        },
+        "Недопустимый путь в архиве: {name}"
+    );
+    let resolved = path.canonicalize()?;
+    ensure!(
+        resolved.parent() == Some(parent),
+        "Путь выходит за пределы каталога: {name}"
+    );
+    Ok(Some(resolved))
+}
+
+fn server_dir(root: &Path, slug: &str) -> Result<PathBuf> {
+    validate_name(slug)?;
+    ensure!(!slug.starts_with('.'), "Недопустимое имя каталога сервера");
+    let root = root.canonicalize().context("Не удалось открыть архив")?;
+    let servers = child(&root, "servers", true)?.context("В архиве нет каталога серверов")?;
+    child(&servers, slug, true)?.context("Сервер не найден")
+}
+
+fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let read = || -> Result<T> { Ok(serde_json::from_reader(BufReader::new(File::open(path)?))?) };
+    read().with_context(|| format!("Не удалось прочитать {}", path.display()))
+}
+
+fn passport_path(dir: &Path) -> Result<PathBuf> {
+    child(dir, "server.json", false)?.context("Паспорт сервера не найден")
+}
+
+fn files(dir: &Path) -> Result<Vec<ArchivedFile>> {
+    child(dir, "files.json", false)?.map_or_else(|| Ok(Vec::new()), |path| read_json(&path))
+}
+
+fn entry(slug: &str, stored: StoredPassport, files: &[ArchivedFile]) -> Entry {
+    Entry {
+        slug: slug.into(),
+        passport: stored.passport,
+        bytes: files
+            .iter()
+            .fold(0u64, |sum, file| sum.saturating_add(file.bytes)),
+        favorite: stored.favorite,
+    }
+}
+
+pub fn list_servers(root: &Path) -> Result<ServerList> {
+    let root = match root.canonicalize() {
+        Ok(root) => root,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(ServerList::default()),
+        Err(error) => return Err(error).context("Не удалось открыть архив"),
+    };
+    let Some(servers) = child(&root, "servers", true)? else {
+        return Ok(ServerList::default());
+    };
+    let mut list = ServerList::default();
+    let mut dirs = fs::read_dir(servers)
+        .context("Не удалось прочитать каталог серверов")?
+        .collect::<std::io::Result<Vec<_>>>()?;
+    dirs.sort_by_key(|item| item.file_name());
+    for item in dirs {
+        let kind = item.file_type()?;
+        let name = item.file_name();
+        let Some(slug) = name.to_str() else { continue };
+        if slug.starts_with('.') || !(kind.is_dir() || kind.is_symlink()) {
+            continue;
+        }
+        let load = || -> Result<Entry> {
+            let dir = server_dir(&root, slug)?;
+            let stored = read_json(&passport_path(&dir)?)?;
+            Ok(entry(slug, stored, &files(&dir)?))
+        };
+        match load() {
+            Ok(server) => list.servers.push(server),
+            Err(error) => list.warnings.push(format!("{slug}: {error:#}")),
+        }
+    }
+    Ok(list)
+}
+
+fn screenshots(dir: &Path) -> Result<Vec<String>> {
+    let Some(folder) = child(dir, "screenshots", true)? else {
+        return Ok(Vec::new());
+    };
+    let mut names = Vec::new();
+    for item in fs::read_dir(&folder)? {
+        let item = item?;
+        if item.file_type()?.is_file() {
+            if let Some(name) = item.file_name().to_str() {
+                if child(&folder, name, false).ok().flatten().is_some() {
+                    names.push(name.into());
+                }
+            }
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+fn detail(dir: &Path, slug: &str, stored: StoredPassport) -> Result<Detail> {
+    let files = files(dir)?;
+    let notes = stored.notes.clone();
+    Ok(Detail {
+        entry: entry(slug, stored, &files),
+        notes,
+        screenshots: screenshots(dir)?,
+        files,
+    })
+}
+
+pub fn get_server(root: &Path, slug: &str) -> Result<Detail> {
+    let dir = server_dir(root, slug)?;
+    detail(&dir, slug, read_json(&passport_path(&dir)?)?)
+}
+
+fn persist(root: &Path, slug: &str, path: &Path, value: &Value, passport: &Passport) -> Result<()> {
+    let parent = path.parent().context("Не найден каталог сервера")?;
+    let mut temp = NamedTempFile::new_in(parent).context("Не удалось создать временный паспорт")?;
+    serde_json::to_writer_pretty(&mut temp, value).context("Не удалось записать паспорт")?;
+    temp.as_file()
+        .sync_all()
+        .context("Не удалось записать паспорт")?;
+    temp.persist(path).context("Не удалось заменить паспорт")?;
+    index::upsert(root, slug, passport).context("Паспорт сохранён, но не удалось обновить индекс")
+}
+
+pub fn save_server(root: &Path, slug: &str, edit: Edit) -> Result<Detail> {
+    ensure!(!edit.name.trim().is_empty(), "Введите название сервера");
+    let _guard = PASSPORT_WRITE
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Не удалось заблокировать запись паспорта"))?;
+    let dir = server_dir(root, slug)?;
+    let path = passport_path(&dir)?;
+    let mut value: Value = read_json(&path)?;
+    let old: StoredPassport =
+        serde_json::from_value(value.clone()).context("Не удалось прочитать паспорт")?;
+    let passport = old.passport;
+    let mut edited = passport.edited;
+
+    fn patch<T: PartialEq + Serialize>(
+        value: &mut Value,
+        edited: &mut Vec<String>,
+        field: &str,
+        old: T,
+        new: T,
+    ) -> Result<()> {
+        if old != new {
+            value[field] = serde_json::to_value(new)?;
+            if !edited.iter().any(|name| name == field) {
+                edited.push(field.into());
+            }
+        }
+        Ok(())
+    }
+
+    patch(&mut value, &mut edited, "name", passport.name, edit.name)?;
+    patch(
+        &mut value,
+        &mut edited,
+        "minecraft",
+        passport.minecraft,
+        edit.minecraft,
+    )?;
+    patch(
+        &mut value,
+        &mut edited,
+        "loader",
+        passport.loader,
+        edit.loader,
+    )?;
+    patch(&mut value, &mut edited, "java", passport.java, edit.java)?;
+    patch(&mut value, &mut edited, "years", passport.years, edit.years)?;
+    patch(
+        &mut value,
+        &mut edited,
+        "players",
+        passport.players,
+        edit.players,
+    )?;
+    patch(
+        &mut value,
+        &mut edited,
+        "ending",
+        passport.ending,
+        edit.ending,
+    )?;
+    patch(&mut value, &mut edited, "notes", old.notes, edit.notes)?;
+    if !edited.is_empty() {
+        value["edited"] = serde_json::to_value(edited)?;
+    }
+    let stored: StoredPassport = serde_json::from_value(value.clone())?;
+    let result = detail(&dir, slug, stored)?;
+    persist(root, slug, &path, &value, &result.entry.passport)?;
+    Ok(result)
+}
+
+pub fn set_favorite(root: &Path, slug: &str, favorite: bool) -> Result<Entry> {
+    let _guard = PASSPORT_WRITE
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Не удалось заблокировать запись паспорта"))?;
+    let dir = server_dir(root, slug)?;
+    let path = passport_path(&dir)?;
+    let mut value: Value = read_json(&path)?;
+    if !value.is_object() {
+        bail!("Неверный формат паспорта");
+    }
+    value["favorite"] = Value::Bool(favorite);
+    let result = entry(slug, serde_json::from_value(value.clone())?, &files(&dir)?);
+    persist(root, slug, &path, &value, &result.passport)?;
+    Ok(result)
+}

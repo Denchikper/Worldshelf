@@ -13,6 +13,7 @@ use std::{
 };
 use zip::ZipArchive;
 
+pub mod archive;
 pub mod import;
 pub mod index;
 pub mod modrinth;
