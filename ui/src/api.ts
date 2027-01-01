@@ -11,6 +11,7 @@ export type Mod = {
   sha512: string
   side?: Side
   modrinth?: { project: string; version: string }
+  curseforge?: { project: number; file: number }
 }
 export type Passport = {
   schema: number
@@ -40,9 +41,9 @@ export function getServer(slug: string) {
   return invoke<Detail>('get_server', { payload: { slug } })
 }
 
-export function importServer(source: string, name: string, modrinth: boolean) {
+export function importServer(source: string, name: string, modrinth: boolean, curseforge = false) {
   return invoke<{ slug: string; warnings: string[] }>('import_server', {
-    payload: { source, name: name.trim() || undefined, modrinth },
+    payload: { source, name: name.trim() || undefined, modrinth, curseforge },
   })
 }
 

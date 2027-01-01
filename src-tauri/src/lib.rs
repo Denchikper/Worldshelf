@@ -19,6 +19,8 @@ struct Import {
     source: PathBuf,
     name: Option<String>,
     modrinth: bool,
+    #[serde(default)]
+    curseforge: bool,
 }
 
 #[derive(Serialize)]
@@ -106,6 +108,7 @@ async fn import_server(payload: Import) -> Result<Imported, String> {
                     .name
                     .map(|name| name.trim().to_owned())
                     .filter(|name| !name.is_empty()),
+                curseforge: payload.curseforge,
                 modrinth: api.as_ref().map(|api| api as &dyn ModrinthApi),
             };
             let report = import::import(&payload.source, root, &options)?;

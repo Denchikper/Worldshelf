@@ -38,3 +38,26 @@ test('ищет по карточкам, показывает избранное 
   expect(open).toHaveBeenCalledWith(expect.objectContaining({ filters: [{ name: 'ZIP', extensions: ['zip'] }] }))
   expect(importServer).not.toHaveBeenCalled()
 })
+
+test('передаёт выбранные каталоги при импорте', async () => {
+  vi.mocked(invoke).mockImplementation(async (command) => {
+    if (command === 'import_server') return { slug: 'snow', warnings: [] }
+    if (command === 'list_servers') return { servers: [], warnings: [] }
+    return null
+  })
+  vi.mocked(open).mockResolvedValue('/tmp/server.zip')
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Добавить сервер' }))
+  const modrinth = screen.getByRole('checkbox', { name: /Modrinth/ })
+  const curseforge = screen.getByRole('checkbox', { name: /CurseForge/ })
+  expect(modrinth).not.toBeChecked()
+  expect(curseforge).not.toBeChecked()
+  fireEvent.click(curseforge)
+  fireEvent.click(screen.getByRole('button', { name: 'Выбрать ZIP' }))
+  const submit = screen.getByRole('button', { name: 'Импортировать' })
+  await waitFor(() => expect(submit).toBeEnabled())
+  fireEvent.click(submit)
+  expect(invoke).toHaveBeenCalledWith('import_server', {
+    payload: { source: '/tmp/server.zip', name: undefined, modrinth: false, curseforge: true },
+  })
+})

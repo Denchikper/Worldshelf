@@ -17,6 +17,7 @@ use zip::ZipArchive;
 pub struct ImportOptions<'a> {
     pub name: Option<String>,
     pub modrinth: Option<&'a dyn ModrinthApi>,
+    pub curseforge: bool,
 }
 
 #[derive(Debug)]
@@ -107,6 +108,19 @@ pub fn import(source: &Path, archive: &Path, opts: &ImportOptions<'_>) -> Result
     }
     if let Some(api) = opts.modrinth {
         warnings.extend(modrinth::identify(&mut passport, api));
+    }
+    if opts.curseforge {
+        match std::env::var("CURSEFORGE_API_KEY") {
+            Ok(key) if !key.trim().is_empty() => {
+                warnings.extend(crate::curseforge::identify(
+                    &mut passport,
+                    partial.path(),
+                    key.trim(),
+                ));
+            }
+            _ => warnings
+                .push("CurseForge: задайте CURSEFORGE_API_KEY перед запуском Worldshelf".into()),
+        }
     }
     files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
     write_json(&partial.path().join("server.json"), &passport)?;

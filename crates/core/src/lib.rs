@@ -14,6 +14,7 @@ use std::{
 use zip::ZipArchive;
 
 pub mod archive;
+pub mod curseforge;
 pub mod import;
 pub mod index;
 pub mod launch;
@@ -96,6 +97,11 @@ pub struct Modrinth {
     pub version: String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CurseForge {
+    pub project: u32,
+    pub file: u32,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Mod {
     pub file: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -110,6 +116,8 @@ pub struct Mod {
     pub side: Option<Side>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modrinth: Option<Modrinth>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curseforge: Option<CurseForge>,
 }
 #[derive(Debug)]
 pub struct ScanReport {
@@ -326,6 +334,7 @@ fn hashed(path: &Path, real: &Path, dir: &str) -> Result<Mod> {
         sha512: hex::encode(sha512.finalize()),
         side: None,
         modrinth: None,
+        curseforge: None,
     })
 }
 fn manifest_version(zip: &mut ZipArchive<File>) -> Option<String> {

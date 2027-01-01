@@ -16,6 +16,7 @@ enum Command {
         source: PathBuf,
         archive: PathBuf,
         name: Option<String>,
+        curseforge: bool,
         modrinth: bool,
     },
     Reindex(PathBuf),
@@ -28,6 +29,7 @@ fn parse() -> Option<Command> {
     let mut flags = true;
     let mut modrinth = false;
     let mut name = None;
+    let mut curseforge = false;
     let mut paths = Vec::new();
     while let Some(arg) = args.next() {
         if flags && arg.as_encoded_bytes().starts_with(b"-") {
@@ -36,6 +38,7 @@ fn parse() -> Option<Command> {
                 "--modrinth" if !modrinth && matches!(command, "scan" | "import") => {
                     modrinth = true
                 }
+                "--curseforge" if !curseforge && command == "import" => curseforge = true,
                 "--name" if name.is_none() && command == "import" => {
                     let value = args.next()?.into_string().ok()?;
                     if value.starts_with("--") {
@@ -59,6 +62,7 @@ fn parse() -> Option<Command> {
             archive: paths.pop()?,
             source: paths.pop()?,
             name,
+            curseforge,
             modrinth,
         }),
         ("reindex", 1) => Some(Command::Reindex(paths.pop()?)),
@@ -82,11 +86,13 @@ fn run(command: Command) -> Result<()> {
             source,
             archive,
             name,
+            curseforge,
             modrinth,
         } => {
             let api = modrinth.then(HttpModrinth::default);
             let opts = ImportOptions {
                 name,
+                curseforge,
                 modrinth: api.as_ref().map(|api| api as &dyn ModrinthApi),
             };
             let report = import(&source, &archive, &opts)?;
@@ -104,7 +110,7 @@ fn run(command: Command) -> Result<()> {
 fn main() -> ExitCode {
     let Some(command) = parse() else {
         eprintln!("usage: worldshelf scan [--modrinth] <server-folder>");
-        eprintln!("       worldshelf import [--modrinth] [--name <name>] <source> <archive>");
+        eprintln!("       worldshelf import [--modrinth] [--curseforge] [--name <name>] <source> <archive>");
         eprintln!("       worldshelf reindex <archive>");
         return ExitCode::from(2);
     };

@@ -22,6 +22,7 @@ function ImportDialog({ onClose, onImported }: {
   const [source, setSource] = useState<{ path: string; directory: boolean }>()
   const [name, setName] = useState('')
   const [modrinth, setModrinth] = useState(false)
+  const [curseforge, setCurseforge] = useState(false)
   const [busy, setBusy] = useState<'picker' | 'import'>()
   const [error, setError] = useState('')
 
@@ -45,7 +46,7 @@ function ImportDialog({ onClose, onImported }: {
     setBusy('import')
     setError('')
     try {
-      const result = await importServer(source.path, name, modrinth)
+      const result = await importServer(source.path, name, modrinth, curseforge)
       onImported(result.warnings)
     } catch (reason) {
       setError(errorMessage(reason, 'Не удалось импортировать сервер.'))
@@ -71,7 +72,9 @@ function ImportDialog({ onClose, onImported }: {
             <input value={name} onChange={(event) => setName(event.target.value)} disabled={busy === 'import'} />
           </label>
           <label className="check"><input type="checkbox" checked={modrinth} disabled={busy === 'import'}
-            onChange={(event) => setModrinth(event.target.checked)} /> Искать сведения о модах в Modrinth</label>
+            onChange={(event) => setModrinth(event.target.checked)} /> Искать моды и плагины в Modrinth</label>
+          <label className="check"><input type="checkbox" checked={curseforge} disabled={busy === 'import'}
+            onChange={(event) => setCurseforge(event.target.checked)} /> Искать моды и плагины в CurseForge</label>
           {busy === 'import' && <progress aria-label="Импорт сервера" />}
           {error && <p role="alert" className="notice">{error}</p>}
         </div>

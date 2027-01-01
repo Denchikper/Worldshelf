@@ -146,14 +146,14 @@ function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
       </div>}
       <div className="detail-card table-wrap">
         {visible.length ? <table>
-          <thead><tr><th>{mods ? 'Мод' : 'Плагин'}</th><th>Версия</th>{mods && <th>Сторона</th>}<th>Файл</th>{mods && <th>Источник</th>}</tr></thead>
+          <thead><tr><th>{mods ? 'Мод' : 'Плагин'}</th><th>Версия</th>{mods && <th>Сторона</th>}<th>Файл</th><th>Источник</th></tr></thead>
           <tbody>{visible.map((item) => (
             <tr key={item.file}>
               <td>{item.name || item.id || item.file.split('/').at(-1)}</td>
               <td>{item.version || '—'}</td>
               {mods && <td><span className={`side ${item.side ?? 'unknown'}`}>{sides[item.side ?? 'unknown']}</span></td>}
               <td className="muted file-path">{item.file}</td>
-              {mods && <td className="muted">{item.modrinth ? 'Modrinth' : 'Архив'}</td>}
+              <td className="muted">{[item.modrinth && 'Modrinth', item.curseforge && 'CurseForge'].filter(Boolean).join(', ') || 'Архив'}</td>
             </tr>
           ))}</tbody>
         </table> : <p className="muted">Нет модов с выбранной стороной.</p>}
