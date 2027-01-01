@@ -6,7 +6,7 @@ use std::time::Duration;
 #[serde(rename_all = "lowercase")]
 pub enum Catalog {
     Hangar,
-    Spigot,
+    Modrinth,
 }
 
 #[derive(Serialize)]
@@ -33,9 +33,14 @@ struct Namespace {
 }
 
 #[derive(Deserialize)]
-struct SpigotProject {
-    id: u64,
-    name: String,
+struct Modrinth {
+    hits: Vec<ModrinthProject>,
+}
+
+#[derive(Deserialize)]
+struct ModrinthProject {
+    project_id: String,
+    title: String,
 }
 
 fn path_segment(value: &str) -> String {
@@ -85,22 +90,25 @@ pub fn search(catalog: Catalog, name: &str) -> Result<Vec<Project>> {
                 })
                 .collect()
         }
-        Catalog::Spigot => {
-            let url = format!(
-                "https://api.spiget.org/v2/search/resources/{}",
-                path_segment(name)
-            );
-            let projects: Vec<SpigotProject> = match agent.get(url).query("size", "5").call() {
-                Ok(mut response) => response.body_mut().read_json()?,
-                Err(ureq::Error::StatusCode(404)) => return Ok(Vec::new()),
-                Err(error) => return Err(error.into()),
-            };
-            projects
+        Catalog::Modrinth => {
+            let response: Modrinth = agent
+                .get("https://api.modrinth.com/v2/search")
+                .query("query", name)
+                .query("facets", r#"[["project_type:plugin"]]"#)
+                .query("limit", "5")
+                .call()?
+                .body_mut()
+                .read_json()?;
+            response
+                .hits
                 .into_iter()
                 .take(5)
                 .map(|p| Project {
-                    name: p.name,
-                    url: format!("https://www.spigotmc.org/resources/{}/", p.id),
+                    name: p.title,
+                    url: format!(
+                        "https://modrinth.com/project/{}",
+                        path_segment(&p.project_id)
+                    ),
                 })
                 .collect()
         }

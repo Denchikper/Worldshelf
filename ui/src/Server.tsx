@@ -133,7 +133,7 @@ function Gallery({ slug, screenshots, onAdded }: {
 }
 
 function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
-  const [lookup, setLookup] = useState<{ catalog: 'hangar' | 'spigot'; name: string }>()
+  const [lookup, setLookup] = useState<{ catalog: 'hangar' | 'modrinth'; name: string }>()
   const [filter, setFilter] = useState<SideFilter>('all')
   const visible = filter === 'all' ? items : items.filter((item) => (item.side ?? 'unknown') === filter)
   return (
@@ -156,9 +156,9 @@ function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
               <td className="muted file-path">{item.file}</td>
               <td className="muted">{item.modrinth ? 'Modrinth' : 'Архив'}</td>
               {!mods && <td><div className="actions">
-                {(['hangar', 'spigot'] as const).map((catalog) => <button key={catalog}
+                {(['hangar', 'modrinth'] as const).map((catalog) => <button key={catalog}
                   onClick={() => setLookup({ catalog, name: item.name || item.id || item.file.split('/').at(-1)!.replace(/\.jar$/i, '') })}>
-                  {catalog === 'hangar' ? 'Hangar' : 'SpigotMC'}
+                  {catalog === 'hangar' ? 'Hangar' : 'Modrinth'}
                 </button>)}
               </div></td>}
             </tr>
@@ -171,7 +171,7 @@ function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
 }
 
 function PluginLookup({ catalog, name, onClose }: {
-  catalog: 'hangar' | 'spigot'; name: string; onClose: () => void
+  catalog: 'hangar' | 'modrinth'; name: string; onClose: () => void
 }) {
   const [results, setResults] = useState<Awaited<ReturnType<typeof searchPlugins>>>()
   const [error, setError] = useState('')
@@ -185,7 +185,7 @@ function PluginLookup({ catalog, name, onClose }: {
     return () => { current = false }
   }, [catalog, name])
 
-  return <Modal title={catalog === 'hangar' ? 'Поиск в Hangar' : 'Поиск в SpigotMC'} onClose={onClose}>
+  return <Modal title={catalog === 'hangar' ? 'Поиск в Hangar' : 'Поиск в Modrinth'} onClose={onClose}>
     <div className="modal-body form">
       <p>Поиск по названию «{name}». Файл и версия не сверялись.</p>
       {error ? <p role="alert" className="notice">{error}</p> :

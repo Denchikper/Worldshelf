@@ -129,6 +129,6 @@ export function stopServer() {
   return invoke<void>('stop_server')
 }
 
-export function searchPlugins(catalog: 'hangar' | 'spigot', name: string) {
+export function searchPlugins(catalog: 'hangar' | 'modrinth', name: string) {
   return invoke<{ name: string; url: string }[]>('search_plugins', { catalog, name })
 }

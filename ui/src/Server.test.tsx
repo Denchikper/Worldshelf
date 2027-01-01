@@ -100,13 +100,14 @@ test('листит скриншоты с клавиатуры сразу пос�
   expect(await screen.findByRole('dialog', { name: 'one.png' })).toBeVisible()
 })
 
-test('ищет плагин в Hangar и показывает результаты отдельно от источника файла', async () => {
+test.each([['Hangar', 'hangar'], ['Modrinth', 'modrinth']])(
+  'ищет плагин в %s и показывает результаты отдельно от источника файла', async (label, catalog) => {
   vi.mocked(invoke).mockImplementation(async (command) => command === 'get_server'
     ? { ...detail, passport: { ...detail.passport, plugins: [{ ...item, name: 'WorldEdit' }] } }
     : [{ name: 'WorldEdit', url: 'https://hangar.papermc.io/EngineHub/WorldEdit' }])
   render(<Server slug="snow" onStarted={vi.fn()} onRestore={vi.fn()} onBack={vi.fn()} onSaved={vi.fn()} />)
   fireEvent.click(await screen.findByRole('tab', { name: /^Плагины/ }))
-  fireEvent.click(screen.getByRole('button', { name: 'Hangar' }))
-  expect(invoke).toHaveBeenCalledWith('search_plugins', { catalog: 'hangar', name: 'WorldEdit' })
+  fireEvent.click(screen.getByRole('button', { name: label }))
+  expect(invoke).toHaveBeenCalledWith('search_plugins', { catalog, name: 'WorldEdit' })
   expect(await screen.findByRole('link', { name: 'WorldEdit' })).toBeVisible()
 })
