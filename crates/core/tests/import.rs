@@ -396,21 +396,3 @@ fn keeps_archive_when_index_is_unavailable() {
     assert!(archive.join("servers/world/server.json").is_file());
     assert!(!archive.join("servers/.world.partial").exists());
 }
-
-#[test]
-fn curseforge_without_key_preserves_offline_import() {
-    let temp = tempdir().unwrap();
-    let source = temp.path().join("world");
-    let archive = temp.path().join("archive");
-    fixture(&source);
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_worldshelf"))
-        .env_remove("CURSEFORGE_API_KEY")
-        .args(["import", "--curseforge"])
-        .arg(&source)
-        .arg(&archive)
-        .output()
-        .unwrap();
-    assert!(output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("CURSEFORGE_API_KEY"));
-    assert!(archive.join("servers/world/server.json").is_file());
-}

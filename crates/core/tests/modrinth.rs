@@ -70,7 +70,6 @@ fn passport_with_mods(hashes: &[&str]) -> Passport {
                 sha512: hash.into(),
                 side: None,
                 modrinth: None,
-                curseforge: None,
             })
             .collect(),
         ..Default::default()

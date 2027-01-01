@@ -154,7 +154,7 @@ function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
               <td>{item.version || '—'}</td>
               {mods && <td><span className={`side ${item.side ?? 'unknown'}`}>{sides[item.side ?? 'unknown']}</span></td>}
               <td className="muted file-path">{item.file}</td>
-              <td className="muted">{[item.modrinth && 'Modrinth', item.curseforge && 'CurseForge'].filter(Boolean).join(', ') || 'Архив'}</td>
+              <td className="muted">{item.modrinth ? 'Modrinth' : 'Архив'}</td>
               {!mods && <td><div className="actions">
                 {(['hangar', 'spigot'] as const).map((catalog) => <button key={catalog}
                   onClick={() => setLookup({ catalog, name: item.name || item.id || item.file.split('/').at(-1)!.replace(/\.jar$/i, '') })}>
