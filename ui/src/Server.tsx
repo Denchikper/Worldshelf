@@ -5,6 +5,7 @@ import { CoverDialog } from './CoverDialog'
 import { countFiles, countMods, countPlayers, countPlugins, formatLoader, formatSize, formatYears } from './format'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
+import { ExternalLink } from './ExternalLink'
 import { Launch, type LaunchProps } from './Launch'
 import { PassportForm, type PassportSection } from './PassportForm'
 
@@ -192,7 +193,7 @@ function PluginLookup({ catalog, name, onClose }: {
         !results ? <p role="status">Ищем проекты…</p> :
           results.length === 0 ? <p>Проекты не найдены.</p> :
             <ul>{results.map((project) => <li key={project.url}>
-              <a href={project.url} target="_blank" rel="noreferrer">{project.name}</a>
+              <ExternalLink url={project.url}>{project.name}</ExternalLink>
             </li>)}</ul>}
     </div>
     <div className="modal-footer"><button onClick={onClose}>Закрыть</button></div>

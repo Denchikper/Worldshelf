@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { errorMessage, inspectLaunch, launchServer, type Entry, type LaunchInfo } from './api'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
+import { ExternalLink } from './ExternalLink'
 import './Launch.css'
 
 export type LaunchProps = {
@@ -76,7 +77,7 @@ function LaunchDialog({ server, close, onStarted }: { server: Entry; close: () =
         </div>
         <div className="launch-consent">
           <label className="check"><input type="checkbox" checked={eula} onChange={(e) => setEula(e.target.checked)} />
-            <span>Я принимаю <a href="https://www.minecraft.net/eula" target="_blank" rel="noreferrer">EULA Minecraft ↗</a></span></label>
+            <span>Я принимаю <ExternalLink url="https://www.minecraft.net/eula">EULA Minecraft ↗</ExternalLink></span></label>
           <p className="muted">Запускайте только доверенные сборки. Моды и плагины получат доступ к вашим файлам.</p>
         </div>
       </>}

@@ -1,12 +1,14 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import { invoke } from '@tauri-apps/api/core'
 import type { Detail, Mod } from './api'
 import App from './App'
 import { Server } from './Server'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
+vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn().mockResolvedValue(undefined) }))
 afterEach(cleanup)
 
 const item: Mod = { file: 'example.jar', sha1: '', sha512: '' }
@@ -109,5 +111,6 @@ test.each([['Hangar', 'hangar'], ['Modrinth', 'modrinth']])(
   fireEvent.click(await screen.findByRole('tab', { name: /^Плагины/ }))
   fireEvent.click(screen.getByRole('button', { name: label }))
   expect(invoke).toHaveBeenCalledWith('search_plugins', { catalog, name: 'WorldEdit' })
-  expect(await screen.findByRole('link', { name: 'WorldEdit' })).toBeVisible()
+  fireEvent.click(await screen.findByRole('link', { name: 'WorldEdit' }))
+  expect(openUrl).toHaveBeenCalledWith('https://hangar.papermc.io/EngineHub/WorldEdit')
 })
