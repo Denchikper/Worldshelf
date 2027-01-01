@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { addScreenshot, chooseScreenshot, errorMessage, getServer, readScreenshot, type Detail, type Mod, type Side } from './api'
+import { searchPlugins, addScreenshot, chooseScreenshot, errorMessage, getServer, readScreenshot, type Detail, type Mod, type Side } from './api'
 import { Cover } from './Cover'
 import { CoverDialog } from './CoverDialog'
 import { countFiles, countMods, countPlayers, countPlugins, formatLoader, formatSize, formatYears } from './format'
@@ -133,6 +133,7 @@ function Gallery({ slug, screenshots, onAdded }: {
 }
 
 function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
+  const [lookup, setLookup] = useState<{ catalog: 'hangar' | 'spigot'; name: string }>()
   const [filter, setFilter] = useState<SideFilter>('all')
   const visible = filter === 'all' ? items : items.filter((item) => (item.side ?? 'unknown') === filter)
   return (
@@ -146,7 +147,7 @@ function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
       </div>}
       <div className="detail-card table-wrap">
         {visible.length ? <table>
-          <thead><tr><th>{mods ? 'Мод' : 'Плагин'}</th><th>Версия</th>{mods && <th>Сторона</th>}<th>Файл</th><th>Источник</th></tr></thead>
+          <thead><tr><th>{mods ? 'Мод' : 'Плагин'}</th><th>Версия</th>{mods && <th>Сторона</th>}<th>Файл</th><th>Источник</th>{!mods && <th>Поиск по названию</th>}</tr></thead>
           <tbody>{visible.map((item) => (
             <tr key={item.file}>
               <td>{item.name || item.id || item.file.split('/').at(-1)}</td>
@@ -154,12 +155,48 @@ function Components({ items, mods = false }: { items: Mod[]; mods?: boolean }) {
               {mods && <td><span className={`side ${item.side ?? 'unknown'}`}>{sides[item.side ?? 'unknown']}</span></td>}
               <td className="muted file-path">{item.file}</td>
               <td className="muted">{[item.modrinth && 'Modrinth', item.curseforge && 'CurseForge'].filter(Boolean).join(', ') || 'Архив'}</td>
+              {!mods && <td><div className="actions">
+                {(['hangar', 'spigot'] as const).map((catalog) => <button key={catalog}
+                  onClick={() => setLookup({ catalog, name: item.name || item.id || item.file.split('/').at(-1)!.replace(/\.jar$/i, '') })}>
+                  {catalog === 'hangar' ? 'Hangar' : 'SpigotMC'}
+                </button>)}
+              </div></td>}
             </tr>
           ))}</tbody>
         </table> : <p className="muted">Нет модов с выбранной стороной.</p>}
       </div>
+      {lookup && <PluginLookup {...lookup} onClose={() => setLookup(undefined)} />}
     </>
   )
+}
+
+function PluginLookup({ catalog, name, onClose }: {
+  catalog: 'hangar' | 'spigot'; name: string; onClose: () => void
+}) {
+  const [results, setResults] = useState<Awaited<ReturnType<typeof searchPlugins>>>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let current = true
+    searchPlugins(catalog, name).then((value) => {
+      if (current) setResults(value)
+    }).catch((reason) => {
+      if (current) setError(errorMessage(reason, 'Каталог недоступен.'))
+    })
+    return () => { current = false }
+  }, [catalog, name])
+
+  return <Modal title={catalog === 'hangar' ? 'Поиск в Hangar' : 'Поиск в SpigotMC'} onClose={onClose}>
+    <div className="modal-body form">
+      <p>Поиск по названию «{name}». Файл и версия не сверялись.</p>
+      {error ? <p role="alert" className="notice">{error}</p> :
+        !results ? <p role="status">Ищем проекты…</p> :
+          results.length === 0 ? <p>Проекты не найдены.</p> :
+            <ul>{results.map((project) => <li key={project.url}>
+              <a href={project.url} target="_blank" rel="noreferrer">{project.name}</a>
+            </li>)}</ul>}
+    </div>
+    <div className="modal-footer"><button onClick={onClose}>Закрыть</button></div>
+  </Modal>
 }
 
 const tabNames = { history: 'История', mods: 'Моды', plugins: 'Плагины', client: 'Клиент', files: 'Файлы' }

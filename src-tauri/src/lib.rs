@@ -2,6 +2,7 @@ mod console;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use worldshelf_core::plugin_catalog;
 use worldshelf_core::{
     archive::{self, Detail, Edit, Entry, ServerList},
     import::{self, ImportOptions},
@@ -271,6 +272,17 @@ fn stop_server(state: tauri::State<'_, Process>) -> Result<(), String> {
     send_command("stop".into(), state)
 }
 
+#[tauri::command]
+async fn search_plugins(
+    catalog: plugin_catalog::Catalog,
+    name: String,
+) -> Result<Vec<plugin_catalog::Project>, String> {
+    tauri::async_runtime::spawn_blocking(move || plugin_catalog::search(catalog, &name))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("Не удалось найти плагин: {e}"))
+}
+
 pub fn run() {
     let process = Process::default();
     tauri::Builder::default()
@@ -291,6 +303,7 @@ pub fn run() {
             stop_server,
             list_servers,
             get_server,
+            search_plugins,
             import_server,
             save_server,
             set_favorite,

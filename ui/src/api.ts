@@ -129,3 +129,7 @@ export function sendCommand(command: string) {
 export function stopServer() {
   return invoke<void>('stop_server')
 }
+
+export function searchPlugins(catalog: 'hangar' | 'spigot', name: string) {
+  return invoke<{ name: string; url: string }[]>('search_plugins', { catalog, name })
+}

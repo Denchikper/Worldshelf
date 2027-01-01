@@ -19,6 +19,7 @@ pub mod import;
 pub mod index;
 pub mod launch;
 pub mod modrinth;
+pub mod plugin_catalog;
 
 fn schema() -> u8 {
     1
