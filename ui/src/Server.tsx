@@ -269,11 +269,7 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
           <span>Сменить обложку</span>
         </button>
         <div>
-          <div className="server-title">
-            <h1>{passport.name}</h1>
-            <button className="ghost icon-button" aria-label="Редактировать сведения" title="Редактировать сведения"
-              aria-haspopup="dialog" onClick={() => setEditor('passport')}><Icon name="edit" /></button>
-          </div>
+          <h1>{passport.name}</h1>
           <p className="detail-meta muted">{metadata.filter(Boolean).join(' · ')}</p>
           <div className="facts muted">
             {mods.length > 0 && <span>{countMods(mods.length)}</span>}
@@ -283,6 +279,8 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
           </div>
           <div className="actions">
             <Launch server={detail} {...launch} />
+            <button className="ghost icon-button" aria-label="Редактировать сведения" title="Редактировать сведения"
+              aria-haspopup="dialog" onClick={() => setEditor('passport')}><Icon name="edit" /></button>
             <button disabled><Icon name="export" /> Экспорт</button>
             <button disabled={launch.activeSlug === slug} onClick={() => {
               setDeleteError('')
