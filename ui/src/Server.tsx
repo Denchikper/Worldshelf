@@ -269,7 +269,11 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
           <span>Сменить обложку</span>
         </button>
         <div>
-          <h1>{passport.name}</h1>
+          <div className="server-title">
+            <h1>{passport.name}</h1>
+            <button className="ghost icon-button" aria-label="Редактировать сведения" title="Редактировать сведения"
+              aria-haspopup="dialog" onClick={() => setEditor('passport')}><Icon name="edit" /></button>
+          </div>
           <p className="detail-meta muted">{metadata.filter(Boolean).join(' · ')}</p>
           <div className="facts muted">
             {mods.length > 0 && <span>{countMods(mods.length)}</span>}
@@ -284,7 +288,6 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
               setDeleteError('')
               setDeleting(true)
             }}>Удалить сервер</button>
-            <button className="ghost" onClick={() => setEditor('passport')}>Редактировать сведения</button>
           </div>
           <p className="coming muted">Клиент и экспорт появятся на этапах 6–7.</p>
         </div>

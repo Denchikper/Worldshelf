@@ -1,4 +1,5 @@
 const paths = {
+  edit: 'M4 20l4-1 12-12-3-3L5 16l-1 4zM15 6l3 3',
   forward: 'M9 18l6-6-6-6',
   folder: 'M3 19V5h7l2 3h9v11Z',
   coffee: 'M4 10h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM17 11h2a3 3 0 0 1-2 6M8 3v3m5-3v3',
