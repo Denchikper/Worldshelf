@@ -34,6 +34,11 @@ fn open(archive: &Path) -> Result<Connection> {
     Ok(db)
 }
 
+pub(crate) fn remove(archive: &Path, slug: &str) -> Result<()> {
+    open(archive)?.execute("DELETE FROM servers WHERE slug = ?1", [slug])?;
+    Ok(())
+}
+
 pub fn upsert(archive: &Path, slug: &str, passport: &Passport) -> Result<()> {
     write_server(&mut open(archive)?, slug, passport)
 }

@@ -236,3 +236,19 @@ fn cover_survives_reload_and_invalid_replacements() {
         .cover
         .is_none());
 }
+
+#[test]
+fn deleted_server_can_be_restored_from_hidden_folder() {
+    let root = tempdir().unwrap();
+    let dir = fixture(root.path(), "example", json!({"name": "Example"}));
+    worldshelf_core::archive::delete_server(root.path(), "example").unwrap();
+    assert!(list_servers(root.path()).unwrap().servers.is_empty());
+    let deleted = fs::read_dir(dir.parent().unwrap())
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    fs::rename(deleted, dir).unwrap();
+    assert!(get_server(root.path(), "example").is_ok());
+}

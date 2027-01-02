@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { searchPlugins, addScreenshot, chooseScreenshot, errorMessage, getServer, readScreenshot, type Detail, type Mod, type Side } from './api'
+import { deleteServer, searchPlugins, addScreenshot, chooseScreenshot, errorMessage, getServer, readScreenshot, type Detail, type Mod, type Side } from './api'
 import { Cover } from './Cover'
 import { CoverDialog } from './CoverDialog'
 import { countFiles, countMods, countPlayers, countPlugins, formatLoader, formatSize, formatYears } from './format'
@@ -204,6 +204,9 @@ const tabNames = { history: 'История', mods: 'Моды', plugins: 'Пла
 type Tab = keyof typeof tabNames
 
 export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onBack: () => void; onSaved: () => void } & LaunchProps) {
+  const [deleting, setDeleting] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [detail, setDetail] = useState<Detail>()
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -277,6 +280,10 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
           <div className="actions">
             <Launch server={detail} {...launch} />
             <button disabled><Icon name="export" /> Экспорт</button>
+            <button disabled={launch.activeSlug === slug} onClick={() => {
+              setDeleteError('')
+              setDeleting(true)
+            }}>Удалить сервер</button>
             <button className="ghost" onClick={() => setEditor('passport')}>Править паспорт</button>
           </div>
           <p className="coming muted">Клиент и экспорт появятся на этапах 6–7.</p>
@@ -345,6 +352,25 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
           </Card>
         )}
       </div>
+      {deleting && <Modal title="Удалить сервер?" busy={deleteBusy} onClose={() => setDeleting(false)}>
+        <div className="modal-body">
+          <p>«{passport.name}» исчезнет с полки. Архив останется в скрытой папке внутри <code>archive/servers</code>. Рабочая копия мира сохранится в <code>runs</code>.</p>
+          {deleteError && <p role="alert" className="notice">{deleteError}</p>}
+        </div>
+        <div className="modal-footer">
+          <button disabled={deleteBusy} onClick={() => setDeleting(false)}>Отмена</button>
+          <button className="primary" disabled={deleteBusy} onClick={async () => {
+            setDeleteBusy(true)
+            try {
+              await deleteServer(slug)
+              onBack()
+            } catch (reason) {
+              setDeleteError(errorMessage(reason, 'Не удалось удалить сервер.'))
+              setDeleteBusy(false)
+            }
+          }}>Удалить с полки</button>
+        </div>
+      </Modal>}
       {choosingCover && <CoverDialog slug={slug} cover={detail.cover} onClose={() => setChoosingCover(false)}
         onSaved={(cover) => {
           setDetail((current) => current && { ...current, cover })

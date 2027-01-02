@@ -136,3 +136,7 @@ export function searchPlugins(catalog: 'hangar' | 'modrinth', name: string) {
 export function readServerLog(slug: string) {
   return invoke<string>('read_server_log', { payload: { slug } })
 }
+
+export function deleteServer(slug: string) {
+  return invoke<void>('delete_server', { payload: { slug } })
+}

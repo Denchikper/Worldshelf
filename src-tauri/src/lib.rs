@@ -265,6 +265,27 @@ fn send_command(command: String, state: tauri::State<'_, Process>) -> Result<(),
 }
 
 #[tauri::command]
+async fn delete_server(payload: Slug, state: tauri::State<'_, Process>) -> Result<(), String> {
+    let process = state.inner().clone();
+    archive_operation(
+        "Не удалось удалить сервер",
+        move |root| {
+            let current = process
+                .try_lock()
+                .map_err(|_| anyhow::anyhow!("Сервер занят"))?;
+            anyhow::ensure!(
+                !current
+                    .as_ref()
+                    .is_some_and(|server| server.slug() == payload.slug),
+                "Сначала остановите сервер"
+            );
+            archive::delete_server(root, &payload.slug)
+        },
+    )
+    .await
+}
+
+#[tauri::command]
 async fn read_server_log(payload: Slug) -> Result<String, String> {
     archive_operation(
         "Не удалось прочитать журнал",
@@ -318,6 +339,7 @@ pub fn run() {
             send_command,
             stop_server,
             read_server_log,
+            delete_server,
             list_servers,
             get_server,
             search_plugins,

@@ -143,6 +143,25 @@ fn entry(dir: &Path, slug: &str, stored: StoredPassport, files: &[ArchivedFile])
     }
 }
 
+pub fn delete_server(root: &Path, slug: &str) -> Result<()> {
+    let _guard = PASSPORT_WRITE
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Архив занят"))?;
+    let dir = server_dir(root, slug)?;
+    let deleted = dir.with_file_name(format!(".deleted-{}", Uuid::new_v4()));
+    fs::rename(&dir, &deleted).context("Не удалось переместить сервер")?;
+    if let Err(error) = crate::index::remove(root, slug) {
+        fs::rename(&deleted, &dir).with_context(|| {
+            format!(
+                "Не удалось обновить индекс ({error:#}) и вернуть сервер из {}",
+                deleted.display()
+            )
+        })?;
+        return Err(error);
+    }
+    Ok(())
+}
+
 pub fn list_servers(root: &Path) -> Result<ServerList> {
     let root = match root.canonicalize() {
         Ok(root) => root,

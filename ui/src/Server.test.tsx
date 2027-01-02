@@ -114,3 +114,15 @@ test.each([['Hangar', 'hangar'], ['Modrinth', 'modrinth']])(
   fireEvent.click(await screen.findByRole('link', { name: 'WorldEdit' }))
   expect(openUrl).toHaveBeenCalledWith('https://hangar.papermc.io/EngineHub/WorldEdit')
 })
+
+test('удаляет сервер только после подтверждения и возвращает на полку', async () => {
+  const onBack = vi.fn()
+  vi.mocked(invoke).mockImplementation(async (command) => command === 'get_server' ? detail : undefined)
+  render(<Server slug="snow" onStarted={vi.fn()} onRestore={vi.fn()} onBack={onBack} onSaved={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Удалить сервер' }))
+  expect(invoke).not.toHaveBeenCalledWith('delete_server', expect.anything())
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить с полки' }))
+  expect(invoke).toHaveBeenCalledWith('delete_server', { payload: { slug: 'snow' } })
+  expect(await screen.findByRole('dialog')).toBeVisible()
+  expect(onBack).toHaveBeenCalledOnce()
+})

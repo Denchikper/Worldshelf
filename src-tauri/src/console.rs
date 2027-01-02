@@ -88,6 +88,10 @@ impl Server {
         Ok(())
     }
 
+    pub fn slug(&self) -> &str {
+        &self.snapshot.slug
+    }
+
     pub fn force_stop(&mut self) -> Result<()> {
         if self.child.try_wait()?.is_none() {
             self.child.kill()?;
