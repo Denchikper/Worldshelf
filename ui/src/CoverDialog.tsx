@@ -50,7 +50,7 @@ export function CoverDialog({ slug, cover, onClose, onSaved }: {
 
   return (
     <Modal title="Обложка сервера" busy={busy} onClose={onClose}>
-      <div className="cover-dialog">
+      <div className="modal-body cover-dialog">
         <Cover slug={slug} cover={selection} />
         <div className="cover-gallery" role="group" aria-label="Галерея обложек">
           {presets.map(({ id, label, src }) => (
@@ -59,10 +59,13 @@ export function CoverDialog({ slug, cover, onClose, onSaved }: {
               <img src={src} className="cover" alt="" />
             </button>
           ))}
+          <button disabled={busy} aria-label="Выбрать файл обложки" onClick={() => void pick()}>
+            <Icon name="plus" />
+          </button>
         </div>
         <div className="actions">
-          <button disabled={busy} onClick={() => void pick()}>
-            <Icon name="plus" /> Своё фото
+          <button disabled={busy} className="ghost" onClick={() => void pick()}>
+            <Icon name="photo" /> Своё фото
           </button>
           <span className="muted">PNG, JPEG</span>
           <button className="ghost" disabled={busy} aria-pressed={!selection} onClick={() => select()}>
@@ -70,10 +73,10 @@ export function CoverDialog({ slug, cover, onClose, onSaved }: {
           </button>
         </div>
         {error && <p className="notice" role="alert">{error}</p>}
-        <div className="actions dialog-actions">
-          <button disabled={busy} onClick={onClose}>Отмена</button>
-          <button className="primary" disabled={busy || selection === cover} onClick={() => void save()}>Сохранить</button>
-        </div>
+      </div>
+      <div className="modal-footer">
+        <button disabled={busy} onClick={onClose}>Отмена</button>
+        <button className="primary" disabled={busy || selection === cover} onClick={() => void save()}>Сохранить</button>
       </div>
     </Modal>
   )

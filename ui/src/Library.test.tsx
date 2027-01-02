@@ -38,3 +38,23 @@ test('ищет по карточкам, показывает избранное 
   expect(open).toHaveBeenCalledWith(expect.objectContaining({ filters: [{ name: 'ZIP', extensions: ['zip'] }] }))
   expect(importServer).not.toHaveBeenCalled()
 })
+
+test('переименовывает сервер из контекстного меню полки', async () => {
+  let name = 'Снег'
+  vi.mocked(invoke).mockImplementation(async (command, args) => {
+    const entry = { slug: 'snow', passport: { name }, bytes: 42, favorite: false }
+    if (command === 'list_servers') return { servers: [entry], warnings: [] }
+    if (command === 'get_server') return { ...entry, notes: 'Заметка' }
+    if (command === 'save_server') {
+      const { edit } = (args as { payload: { edit: { name: string; notes: string } } }).payload
+      expect(edit.notes).toBe('Заметка')
+      name = edit.name
+    }
+  })
+  render(<App />)
+  fireEvent.contextMenu(await screen.findByRole('button', { name: 'Снег' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Переименовать' }))
+  fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Снежный сезон' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }))
+  expect(await screen.findByRole('button', { name: 'Снежный сезон' })).toBeVisible()
+})

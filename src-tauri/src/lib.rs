@@ -1,9 +1,12 @@
+mod console;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use worldshelf_core::plugin_catalog;
 use worldshelf_core::{
     archive::{self, Detail, Edit, Entry, ServerList},
     import::{self, ImportOptions},
+    launch,
     modrinth::{HttpModrinth, ModrinthApi},
 };
 
@@ -189,12 +192,168 @@ async fn set_cover(payload: CoverChoice) -> Result<Entry, String> {
     .await
 }
 
+#[derive(Deserialize)]
+struct Launch {
+    slug: String,
+    launcher: String,
+    eula: bool,
+    download: bool,
+}
+
+type Process = std::sync::Arc<std::sync::Mutex<Option<console::Server>>>;
+
+#[tauri::command]
+async fn open_working_folder(payload: Slug) -> Result<(), String> {
+    archive_operation("Не удалось открыть рабочую папку", move |root| {
+        let path = archive::working_copy_path(root, &payload.slug)?;
+        tauri_plugin_opener::open_path(path, None::<&str>)?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn inspect_launch(payload: Slug) -> Result<launch::LaunchInfo, String> {
+    archive_operation(
+        "Не удалось подготовить запуск",
+        move |root| launch::inspect(root, &payload.slug),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn launch_server(payload: Launch, state: tauri::State<'_, Process>) -> Result<(), String> {
+    let process = state.inner().clone();
+    archive_operation(
+        "Не удалось запустить сервер",
+        move |root| {
+            let mut current = process
+                .try_lock()
+                .map_err(|_| anyhow::anyhow!("Идёт запуск"))?;
+            anyhow::ensure!(current.is_none(), "Сервер уже запущен");
+            let (child, log) = launch::start_with_log(
+                root,
+                &payload.slug,
+                &payload.launcher,
+                payload.eula,
+                payload.download,
+            )?;
+            *current = Some(console::Server::new(
+                child,
+                log,
+                payload.slug,
+                &payload.launcher,
+            ));
+            Ok(())
+        },
+    )
+    .await
+}
+
+#[tauri::command(async)]
+fn server_snapshot(state: tauri::State<'_, Process>) -> Result<Option<console::Snapshot>, String> {
+    let mut current = state.try_lock().map_err(|_| "Идёт запуск")?;
+    let Some(server) = current.as_mut() else {
+        return Ok(None);
+    };
+    let snapshot = server.snapshot().map_err(|e| e.to_string())?;
+    if !snapshot.running {
+        *current = None;
+    }
+    Ok(Some(snapshot))
+}
+
+#[tauri::command]
+fn send_command(command: String, state: tauri::State<'_, Process>) -> Result<(), String> {
+    state
+        .try_lock()
+        .map_err(|_| "Сервер занят")?
+        .as_mut()
+        .ok_or("Сервер не запущен")?
+        .send(&command)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn delete_server(payload: Slug, state: tauri::State<'_, Process>) -> Result<(), String> {
+    let process = state.inner().clone();
+    archive_operation(
+        "Не удалось удалить сервер",
+        move |root| {
+            let current = process
+                .try_lock()
+                .map_err(|_| anyhow::anyhow!("Сервер занят"))?;
+            anyhow::ensure!(
+                !current
+                    .as_ref()
+                    .is_some_and(|server| server.slug() == payload.slug),
+                "Сначала остановите сервер"
+            );
+            archive::delete_server(root, &payload.slug)
+        },
+    )
+    .await
+}
+
+#[tauri::command]
+async fn read_server_log(payload: Slug) -> Result<String, String> {
+    archive_operation(
+        "Не удалось прочитать журнал",
+        move |root| launch::read_log(root, &payload.slug),
+    )
+    .await
+}
+
+#[tauri::command]
+fn stop_server(state: tauri::State<'_, Process>, force: Option<bool>) -> Result<(), String> {
+    if force != Some(true) {
+        return send_command("stop".into(), state);
+    }
+    state
+        .try_lock()
+        .map_err(|_| "Сервер занят")?
+        .as_mut()
+        .ok_or("Сервер не запущен")?
+        .force_stop()
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn search_plugins(
+    catalog: plugin_catalog::Catalog,
+    name: String,
+) -> Result<Vec<plugin_catalog::Project>, String> {
+    tauri::async_runtime::spawn_blocking(move || plugin_catalog::search(catalog, &name))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("Не удалось найти плагин: {e}"))
+}
+
 pub fn run() {
+    let process = Process::default();
     tauri::Builder::default()
+        .manage(process.clone())
+        .on_window_event(move |_, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if process.try_lock().map_or(true, |current| current.is_some()) {
+                    api.prevent_close();
+                }
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            inspect_launch,
+            open_working_folder,
+            launch_server,
+            server_snapshot,
+            send_command,
+            stop_server,
+            read_server_log,
+            delete_server,
             list_servers,
             get_server,
+            search_plugins,
             import_server,
             save_server,
             set_favorite,

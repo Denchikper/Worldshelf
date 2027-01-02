@@ -16,7 +16,9 @@ use zip::ZipArchive;
 pub mod archive;
 pub mod import;
 pub mod index;
+pub mod launch;
 pub mod modrinth;
+pub mod plugin_catalog;
 
 fn schema() -> u8 {
     1
@@ -459,6 +461,10 @@ pub fn scan(dir: &Path) -> Result<ScanReport> {
         passport.minecraft = jars
             .iter()
             .find_map(|p| version_in(&p.file_name()?.to_string_lossy()));
+    }
+    if passport.minecraft.is_none() {
+        passport.minecraft = launch::forge_script(&root)
+            .and_then(|(_, version)| Some(version.split_once('-')?.0.to_owned()));
     }
     passport.loader = loader(&root, &jars);
     passport.java = version_json

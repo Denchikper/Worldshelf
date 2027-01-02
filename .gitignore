@@ -1,8 +1,10 @@
 CLAUDE.md
 target/
-
+/docs/IDEAS.md
+/docs/PROMOTION.md
 /ui/node_modules/
 /ui/dist/
 /src-tauri/gen/
 /archive/
 /runs/
+/archive-manual/

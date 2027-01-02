@@ -159,6 +159,9 @@ fn create_archive_dir(path: &Path) -> Result<()> {
 fn server_root(start: &Path) -> Result<PathBuf> {
     let mut queue = VecDeque::from([(start.to_path_buf(), 0)]);
     while let Some((dir, depth)) = queue.pop_front() {
+        if crate::launch::forge_script(&dir).is_some() {
+            return Ok(dir);
+        }
         let mut entries = fs::read_dir(&dir)?.collect::<io::Result<Vec<_>>>()?;
         entries.sort_unstable_by_key(|entry| entry.file_name());
         let mut children = Vec::new();

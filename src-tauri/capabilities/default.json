@@ -3,5 +3,12 @@
   "identifier": "default",
   "description": "Open local server and screenshot pickers",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "dialog:allow-open", {
+    "identifier": "opener:allow-open-url",
+    "allow": [
+      { "url": "https://hangar.papermc.io/*/*" },
+      { "url": "https://modrinth.com/project/*" },
+      { "url": "https://www.minecraft.net/eula" }
+    ]
+  }]
 }

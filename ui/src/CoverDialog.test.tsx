@@ -23,7 +23,7 @@ test('обновляет обложку страницы и сообщает б�
     slug: 'snow', passport: { schema: 1, name: 'Зима' }, cover: 'forest',
     bytes: 42, favorite: false, notes: '', screenshots: [], files: [],
   }).mockResolvedValueOnce({ cover: 'lighthouse' })
-  render(<Server slug="snow" onBack={vi.fn()} onSaved={onSaved} />)
+  render(<Server slug="snow" onStarted={vi.fn()} onRestore={vi.fn()} onBack={vi.fn()} onSaved={onSaved} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Сменить обложку' }))
   expect(button('Лесной дом')).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(button('Маяк'))

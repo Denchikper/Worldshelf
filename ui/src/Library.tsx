@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import icon from '../../assets/worldshelf-icon.png'
-import { chooseSource, errorMessage, importServer, listServers, setFavorite, type Entry } from './api'
+import { chooseSource, deleteServer, errorMessage, getServer, importServer, listServers, saveServer, setFavorite, type Entry } from './api'
 import { Cover } from './Cover'
 import { countMods, countPlayers, countPlugins, formatLoader, formatSize, formatYears } from './format'
 import { Icon } from './Icon'
@@ -19,7 +19,7 @@ function ImportDialog({ onClose, onImported }: {
   onClose: () => void
   onImported: (warnings: string[]) => void
 }) {
-  const [source, setSource] = useState('')
+  const [source, setSource] = useState<{ path: string; directory: boolean }>()
   const [name, setName] = useState('')
   const [modrinth, setModrinth] = useState(false)
   const [busy, setBusy] = useState<'picker' | 'import'>()
@@ -31,7 +31,7 @@ function ImportDialog({ onClose, onImported }: {
     setError('')
     try {
       const result = await chooseSource(directory)
-      if (typeof result === 'string') setSource(result)
+      if (typeof result === 'string') setSource({ path: result, directory })
     } catch (reason) {
       setError(errorMessage(reason, 'Не удалось выбрать источник.'))
     } finally {
@@ -45,7 +45,7 @@ function ImportDialog({ onClose, onImported }: {
     setBusy('import')
     setError('')
     try {
-      const result = await importServer(source, name, modrinth)
+      const result = await importServer(source.path, name, modrinth)
       onImported(result.warnings)
     } catch (reason) {
       setError(errorMessage(reason, 'Не удалось импортировать сервер.'))
@@ -56,19 +56,26 @@ function ImportDialog({ onClose, onImported }: {
 
   return (
     <Modal title="Добавить сервер" onClose={onClose} busy={Boolean(busy)}>
-      <form className="form" onSubmit={submit}>
-        <div className="actions">
-          <button type="button" disabled={Boolean(busy)} onClick={() => void pick(true)}>Выбрать папку</button>
-          <button type="button" disabled={Boolean(busy)} onClick={() => void pick(false)}>Выбрать ZIP</button>
+      <form onSubmit={submit}>
+        <div className="modal-body form">
+          <div className="form-pair import-source">
+            <button type="button" disabled={Boolean(busy)} aria-pressed={source?.directory === true} onClick={() => void pick(true)}>
+              <Icon name="folder" /> Выбрать папку
+            </button>
+            <button type="button" disabled={Boolean(busy)} aria-pressed={source?.directory === false} onClick={() => void pick(false)}>
+              <Icon name="zip" /> Выбрать ZIP
+            </button>
+          </div>
+          <p className="muted source" role="status">{source?.path ?? 'Выберите источник. Оригинал останется на месте.'}</p>
+          <label>Название (необязательно)
+            <input value={name} onChange={(event) => setName(event.target.value)} disabled={busy === 'import'} />
+          </label>
+          <label className="check"><input type="checkbox" checked={modrinth} disabled={busy === 'import'}
+            onChange={(event) => setModrinth(event.target.checked)} /> Искать сведения о модах в Modrinth</label>
+          {busy === 'import' && <progress aria-label="Импорт сервера" />}
+          {error && <p role="alert" className="notice">{error}</p>}
         </div>
-        {source && <p className="muted source">{source}</p>}
-        <label>Название (необязательно)
-          <input value={name} onChange={(event) => setName(event.target.value)} disabled={busy === 'import'} />
-        </label>
-        <label className="check"><input type="checkbox" checked={modrinth} disabled={busy === 'import'}
-          onChange={(event) => setModrinth(event.target.checked)} /> Искать сведения о модах в Modrinth</label>
-        {error && <p role="alert" className="notice">{error}</p>}
-        <div className="actions dialog-actions">
+        <div className="modal-footer">
           <button type="button" disabled={Boolean(busy)} onClick={onClose}>Отмена</button>
           <button className="primary" disabled={!source || Boolean(busy)}>{busy === 'import' ? 'Импортируем…' : 'Импортировать'}</button>
         </div>
@@ -77,9 +84,10 @@ function ImportDialog({ onClose, onImported }: {
   )
 }
 
-export function Library({ onSelect, selectedSlug, refresh = 0 }: {
+export function Library({ onSelect, selectedSlug, activeSlug, refresh = 0 }: {
   onSelect: (slug: string) => void
   selectedSlug?: string
+  activeSlug?: string
   refresh?: number
 }) {
   const [entries, setEntries] = useState<Entry[]>([])
@@ -133,6 +141,67 @@ export function Library({ onSelect, selectedSlug, refresh = 0 }: {
       document.removeEventListener('keydown', escape)
     }
   }, [menuOpen])
+
+  const [context, setContext] = useState<{ entry: Entry; x: number; y: number }>()
+  const [action, setAction] = useState<{ entry: Entry; remove: boolean }>()
+  const [name, setName] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const contextMenu = useRef<HTMLDivElement>(null)
+  const contextTrigger = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!context) return
+    contextMenu.current?.querySelector('button')?.focus()
+    function dismiss(event: Event) {
+      if (!(event.target instanceof Node) || !contextMenu.current?.contains(event.target)) setContext(undefined)
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setContext(undefined)
+        contextTrigger.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [context])
+
+  function showActions(entry: Entry, x: number, y: number) {
+    setContext({ entry, x: Math.max(8, Math.min(x, window.innerWidth - 218)),
+      y: Math.max(8, Math.min(y, window.innerHeight - 166)) })
+  }
+
+  function beginAction(entry: Entry, remove: boolean) {
+    setContext(undefined)
+    setName(entry.passport.name)
+    setActionError('')
+    setAction({ entry, remove })
+  }
+
+  async function applyAction(event: FormEvent) {
+    event.preventDefault()
+    if (!action || busy) return
+    const { entry, remove } = action
+    setBusy(true)
+    try {
+      if (remove) {
+        await deleteServer(entry.slug)
+      } else {
+        const detail = await getServer(entry.slug)
+        await saveServer(entry.slug, { ...detail.passport, notes: detail.notes, name: name.trim() })
+      }
+      setAction(undefined)
+      setReload((value) => value + 1)
+    } catch (reason) {
+      setActionError(errorMessage(reason, remove ? 'Не удалось удалить сервер.' : 'Не удалось переименовать сервер.'))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function toggleFavorite(entry: Entry) {
     setFavoriteError('')
@@ -202,11 +271,21 @@ export function Library({ onSelect, selectedSlug, refresh = 0 }: {
       {[...warnings, ...importWarnings].map((warning, index) => <p role="status" className="notice" key={index}>{warning}</p>)}
       <main className={list ? 'library-grid list' : 'library-grid'}>
         {visible.map((entry) => (
-          <article className="server-card" key={entry.slug}>
+          <article className="server-card" key={entry.slug} onContextMenu={(event) => {
+            event.preventDefault()
+            contextTrigger.current = event.currentTarget.querySelector('.card-link')
+            showActions(entry, event.clientX, event.clientY)
+          }}>
             <Cover slug={entry.slug} cover={entry.cover} />
             <div className="server-info">
               <div>
-                <h2><button className="card-link" onClick={() => onSelect(entry.slug)}>{entry.passport.name}</button></h2>
+                <h2><button className="card-link" onClick={() => onSelect(entry.slug)} onKeyDown={(event) => {
+                  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+                  event.preventDefault()
+                  contextTrigger.current = event.currentTarget
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  showActions(entry, rect.left, rect.bottom)
+                }}>{entry.passport.name}</button></h2>
                 <span className="muted">{cardMetadata(entry)}</span>
               </div>
               <footer className="server-stats">
@@ -227,6 +306,28 @@ export function Library({ onSelect, selectedSlug, refresh = 0 }: {
             search ? 'Ничего не найдено.' : 'Нажмите звезду на обложке, чтобы добавить сервер в избранное.'}</p>
         )}
       </main>
+      {context && <div ref={contextMenu} className="archive-menu card-menu" style={{ left: context.x, top: context.y }}
+        role="group" aria-label={`Действия с сервером «${context.entry.passport.name}»`}>
+        <button onClick={() => beginAction(context.entry, false)}><Icon name="edit" /> Переименовать</button>
+        <button disabled title="Экспорт появится на этапе 7"><Icon name="export" /> Экспорт</button>
+        <button disabled={context.entry.slug === activeSlug} onClick={() => beginAction(context.entry, true)}>Удалить сервер</button>
+      </div>}
+      {action && <Modal title={action.remove ? 'Удалить сервер?' : 'Переименовать сервер'} busy={busy}
+        onClose={() => setAction(undefined)}>
+        <form onSubmit={applyAction}>
+          <div className="modal-body form">
+            {action.remove ? <p>Архив сервера «{action.entry.passport.name}» и его рабочая копия мира будут удалены без возможности восстановления.</p>
+              : <label>Название<input autoFocus required value={name} onChange={(event) => setName(event.target.value)} /></label>}
+            {actionError && <p role="alert" className="notice">{actionError}</p>}
+          </div>
+          <div className="modal-footer">
+            <button type="button" disabled={busy} onClick={() => setAction(undefined)}>Отмена</button>
+            <button type="submit" className="primary" disabled={busy || (!action.remove && !name.trim())}>
+              {action.remove ? 'Удалить навсегда' : 'Сохранить'}
+            </button>
+          </div>
+        </form>
+      </Modal>}
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} onImported={(messages) => {
         setImportOpen(false)
         setImportWarnings(messages)

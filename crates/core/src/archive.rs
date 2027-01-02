@@ -30,6 +30,8 @@ pub struct Detail {
     pub notes: String,
     pub screenshots: Vec<String>,
     pub files: Vec<ArchivedFile>,
+    pub directories: Vec<String>,
+    pub working_copy: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -86,7 +88,7 @@ fn validate_name(name: &str) -> Result<()> {
 }
 
 // The parent is canonical. Check both the directory entry and its resolved path.
-fn child(parent: &Path, name: &str, directory: bool) -> Result<Option<PathBuf>> {
+pub(crate) fn child(parent: &Path, name: &str, directory: bool) -> Result<Option<PathBuf>> {
     validate_name(name)?;
     let path = parent.join(name);
     let kind = match fs::symlink_metadata(&path) {
@@ -110,7 +112,7 @@ fn child(parent: &Path, name: &str, directory: bool) -> Result<Option<PathBuf>> 
     Ok(Some(resolved))
 }
 
-fn server_dir(root: &Path, slug: &str) -> Result<PathBuf> {
+pub(crate) fn server_dir(root: &Path, slug: &str) -> Result<PathBuf> {
     validate_name(slug)?;
     ensure!(!slug.starts_with('.'), "Недопустимое имя каталога сервера");
     let root = root.canonicalize().context("Не удалось открыть архив")?;
@@ -141,6 +143,36 @@ fn entry(dir: &Path, slug: &str, stored: StoredPassport, files: &[ArchivedFile])
         favorite: stored.favorite,
         cover: load_cover(dir, stored.cover),
     }
+}
+
+pub fn delete_server(root: &Path, slug: &str) -> Result<()> {
+    let _guard = PASSPORT_WRITE
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Архив занят"))?;
+    let root = root.canonicalize()?;
+    let dir = server_dir(&root, slug)?;
+    let passport: Passport = read_json(&passport_path(&dir)?)?;
+    let parent = root
+        .parent()
+        .context("Не найден родительский каталог архива")?;
+    if let Some(runs) = child(parent, "runs", true)? {
+        ensure!(runs != root, "Каталог runs занят архивом");
+        if let Some(run) = child(&runs, slug, true)? {
+            let identity = passport
+                .id
+                .unwrap_or_else(|| dir.join("server").display().to_string());
+            let marker = child(&run, ".worldshelf-id", false)?;
+            ensure!(
+                marker.map(fs::read_to_string).transpose()?.as_deref() == Some(&identity),
+                "Не удалось подтвердить принадлежность рабочей копии {}",
+                run.display()
+            );
+            fs::remove_dir_all(&run).context("Не удалось удалить рабочую копию")?;
+        }
+    }
+    crate::index::remove(&root, slug)?;
+    fs::remove_dir_all(&dir).context("Не удалось удалить архив сервера")?;
+    Ok(())
 }
 
 pub fn list_servers(root: &Path) -> Result<ServerList> {
@@ -196,13 +228,75 @@ fn screenshots(dir: &Path) -> Result<Vec<String>> {
     Ok(names)
 }
 
+fn working_directory(dir: &Path, slug: &str, passport: &Passport) -> Option<PathBuf> {
+    let archive = dir.parent()?.parent()?;
+    let runs = child(archive.parent()?, "runs", true).ok()??;
+    if runs == archive {
+        return None;
+    }
+    let run = child(&runs, slug, true).ok()??;
+    let marker = child(&run, ".worldshelf-id", false).ok()??;
+    let identity = passport
+        .id
+        .clone()
+        .unwrap_or_else(|| dir.join("server").display().to_string());
+    (fs::read_to_string(marker).ok()? == identity).then_some(run)
+}
+
+pub fn working_copy_path(root: &Path, slug: &str) -> Result<PathBuf> {
+    let dir = server_dir(root, slug)?;
+    let passport = read_json(&passport_path(&dir)?)?;
+    working_directory(&dir, slug, &passport)
+        .context("Рабочая папка ещё не создана или не принадлежит серверу")
+}
+
+fn file_tree(root: PathBuf, include_files: bool) -> Result<(Vec<String>, Vec<ArchivedFile>)> {
+    let mut directories = Vec::new();
+    let mut files = Vec::new();
+    let mut pending = vec![(root, String::new())];
+    while let Some((parent, prefix)) = pending.pop() {
+        for item in fs::read_dir(parent)? {
+            let item = item?;
+            let kind = item.file_type()?;
+            let name = item.file_name();
+            let relative = format!("{prefix}{}", name.to_string_lossy());
+            if kind.is_dir() {
+                pending.push((item.path(), format!("{relative}/")));
+                directories.push(relative);
+            } else if include_files && kind.is_file() && relative != ".worldshelf-id" {
+                files.push(ArchivedFile {
+                    path: format!("server/{relative}"),
+                    bytes: item.metadata()?.len(),
+                });
+            }
+        }
+    }
+    directories.sort();
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok((directories, files))
+}
+
 fn detail(dir: &Path, slug: &str, stored: StoredPassport) -> Result<Detail> {
     let files = files(dir)?;
+    let run = working_directory(dir, slug, &stored.passport);
     let notes = stored.notes.clone();
+    let entry = entry(dir, slug, stored, &files);
+    let (directories, files, working_copy) = if let Some(run) = run {
+        let (directories, files) = file_tree(run, true)?;
+        (directories, files, true)
+    } else {
+        let directories = match child(dir, "server", true)? {
+            Some(server) => file_tree(server, false)?.0,
+            None => Vec::new(),
+        };
+        (directories, files, false)
+    };
     Ok(Detail {
-        entry: entry(dir, slug, stored, &files),
+        entry,
         notes,
         screenshots: screenshots(dir)?,
+        directories,
+        working_copy,
         files,
     })
 }
