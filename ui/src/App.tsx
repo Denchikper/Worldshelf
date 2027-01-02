@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { errorMessage, getServer, serverSnapshot, stopServer, type Entry, type ServerSnapshot } from './api'
+import { createPortal } from 'react-dom'
 import { Console } from './Console'
 import { Cover } from './Cover'
 import { Icon } from './Icon'
@@ -8,8 +9,10 @@ import { Server } from './Server'
 
 export default function App() {
   const [slug, setSlug] = useState<string>()
+  const [readySlug, setReadySlug] = useState<string>()
   const [refresh, setRefresh] = useState(0)
   const [active, setActive] = useState<Entry>()
+  const [consoleSlot, setConsoleSlot] = useState<HTMLDivElement | null>(null)
   const [minimized, setMinimized] = useState(false)
 
   function refreshLibrary() {
@@ -36,20 +39,23 @@ export default function App() {
 
   return (
     <>
-      <Library onSelect={setSlug} selectedSlug={slug} refresh={refresh} />
-      {slug && <Server key={slug} slug={slug} onSaved={refreshLibrary} activeSlug={active?.slug}
-        onStarted={setActive} onRestore={() => setMinimized(false)} onBack={() => {
+      <Library activeSlug={active?.slug} onSelect={setSlug} selectedSlug={readySlug} refresh={refresh} />
+      {slug && <div hidden={readySlug !== slug}><Server key={slug} onReady={setReadySlug} slug={slug} onSaved={refreshLibrary} activeSlug={active?.slug}
+        consoleSlot={setConsoleSlot} consoleMinimized={minimized} onStarted={(entry) => { setActive(entry); setMinimized(false) }} onRestore={() => setMinimized(false)} onBack={() => {
+          setReadySlug(undefined)
           setSlug(undefined)
           refreshLibrary()
-        }} />}
-      {active && <Session server={active} minimized={minimized} setMinimized={setMinimized}
+        }} /></div>}
+      {active && <Session key={`session-${active.slug}`} server={active} slot={slug === active.slug ? consoleSlot : null}
+        minimized={minimized || slug !== active.slug} setMinimized={(value) => { setMinimized(value); if (!value) setSlug(active.slug) }}
         close={() => { setActive(undefined); setMinimized(false) }} />}
     </>
   )
 }
 
-function Session({ server, minimized, setMinimized, close }: {
+function Session({ server, slot, minimized, setMinimized, close }: {
   server: Entry
+  slot: HTMLDivElement | null
   minimized: boolean
   setMinimized: (value: boolean) => void
   close: () => void
@@ -97,8 +103,8 @@ function Session({ server, minimized, setMinimized, close }: {
   if (!snapshot) return <div className="server-dock" role="status">{pollError || 'Подключаем консоль…'}</div>
   const online = snapshot.running && snapshot.ready && !stopping
   return <>
-    <Console server={server} snapshot={snapshot} stopping={stopping} error={pollError || stopError}
-      onStop={stop} minimized={minimized} onMinimize={() => snapshot.running ? setMinimized(true) : close()} />
+    {slot && createPortal(<Console server={server} snapshot={snapshot} stopping={stopping} error={pollError || stopError}
+      onStop={stop} minimized={minimized} onMinimize={() => snapshot.running ? setMinimized(true) : close()} />, slot)}
     {minimized && <aside className="server-dock">
       <Cover slug={server.slug} cover={server.cover} />
       <div>

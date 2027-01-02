@@ -23,7 +23,7 @@ test('скрывает очищенные строки при сдвиге жу�
   expect(screen.getByText('01:01:11')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Очистить' }))
   rerender(<Console {...props} minimized />)
-  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Консоль сервера' })).toBeNull()
   rerender(<Console {...props} snapshot={{ ...props.snapshot, lines: ['second', 'third'], totalLines: 3, tps: null }} />)
   expect(screen.getByRole('log')).toHaveTextContent(/^third$/)
   expect(screen.getByText('TPS').nextElementSibling).toHaveTextContent('—')
@@ -54,4 +54,30 @@ test('требует подтверждения перед принудител�
   fireEvent.click(force)
   expect(onStop).toHaveBeenCalledWith(true)
   confirm.mockRestore()
+})
+
+test('выделяет уровни журнала Vanilla и Forge', () => {
+  render(<Console {...props} snapshot={{ ...props.snapshot, totalLines: 3, lines: [
+    '[04:33:05] [LanServerPinger #1/WARN] [minecraft/LanServerPinger]: No route to host',
+    '[04:33:06] [Server thread/ERROR]: Failed to save',
+    '[04:33:07] [Server thread/INFO]: Chat mentions ERROR',
+  ] }} />)
+  expect(screen.getByText('WARN').parentElement).toHaveClass('warning')
+  expect(screen.getByText('ERROR', { exact: true }).parentElement).toHaveClass('failure')
+  expect(screen.getByText('INFO').parentElement).not.toHaveClass('failure')
+})
+
+test('скрывает строки TPS и онлайна по умолчанию', () => {
+  render(<Console {...props} snapshot={{ ...props.snapshot, totalLines: 4, lines: [
+    '[04:50:26] [Server thread/INFO] [minecraft/MinecraftServer]: Dim minecraft:overworld: Mean tick time: 0,275 ms. Mean TPS: 20,000',
+    '[04:50:26] [Server thread/INFO] [minecraft/MinecraftServer]: Overall: Mean tick time: 0,000 ms. Mean TPS: 20,000',
+    '[04:50:26] [Server thread/INFO]: There are 0 of a max of 20 players online:',
+    '[04:50:26] [Server thread/INFO]: Done (2.080s)! For help, type "help"',
+  ] }} />)
+  expect(screen.getByRole('log')).not.toHaveTextContent('Mean TPS')
+  expect(screen.getByRole('log')).not.toHaveTextContent('players online')
+  expect(screen.getByRole('log')).toHaveTextContent('Done')
+  fireEvent.click(screen.getByRole('button', { name: 'Строки статистики' }))
+  expect(screen.getByRole('log')).toHaveTextContent('Mean TPS')
+  expect(screen.getByRole('log')).toHaveTextContent('players online')
 })

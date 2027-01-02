@@ -1,6 +1,7 @@
 const paths = {
   edit: 'M4 20l4-1 12-12-3-3L5 16l-1 4zM15 6l3 3',
   forward: 'M9 18l6-6-6-6',
+  file: 'M6 3h8l4 4v14H6zM14 3v5h4',
   folder: 'M3 19V5h7l2 3h9v11Z',
   coffee: 'M4 10h13v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM17 11h2a3 3 0 0 1-2 6M8 3v3m5-3v3',
   terminal: 'M4 5l7 7-7 7M12 19h8',
@@ -16,6 +17,7 @@ const paths = {
   star: 'M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z',
   players: 'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a7 5 0 0 1 14 0v2M17 5q6 4 0 7m1 3q4 1 4 6',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7',
   export: 'M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6',
   play: 'M7 4v16l13-8z',
 }

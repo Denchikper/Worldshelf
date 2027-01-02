@@ -62,11 +62,14 @@ function LaunchDialog({ server, close, onStarted }: { server: Entry; close: () =
     <div className="modal-body form launch-form">
       {!info && !error && <p role="status">Ищем Java и файлы сервера…</p>}
       {info && !starting && <>
-        <label>Файл запуска<select value={launcher} onChange={(e) => setLauncher(e.target.value)}>
-          {info.launchers.map((name) => <option key={name} value={name}>
-            {name}{name === 'run.sh' || name === 'run.bat' ? ' · Forge' : ''}
-          </option>)}
-        </select></label>
+        <fieldset className="launch-files"><legend>Файл запуска</legend>
+          {info.launchers.map((name) => <label key={name}>
+            {info.launchers.length > 1 && <input type="radio" name="launcher" value={name}
+              checked={launcher === name} onChange={() => setLauncher(name)} />}
+            <code>{name}</code>
+            {(name === 'run.sh' || name === 'run.bat') && <small>Forge</small>}
+          </label>)}
+        </fieldset>
         {info.installed ? <div className="launch-info">
           <Icon name="coffee" /><strong>Java {info.java}</strong><span>✓ Найдена</span>
         </div> : <label className="check"><input type="checkbox" checked={download} onChange={(e) => setDownload(e.target.checked)} />

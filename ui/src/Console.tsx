@@ -24,11 +24,17 @@ function Trend({ value, second }: { value: number | null; second: number }) {
   </svg>
 }
 
+const statsLine = /^[^\n]*?\/INFO\]\s*(?:\[[^\]\n]+\])?: (?:Dim [^\n]+: Mean tick time: .+ Mean TPS: |Overall: Mean tick time: .+ Mean TPS: |TPS from last |There are \d+ of a max of \d+ players online:)/
+
 function LogLine({ line }: { line: string }) {
-  const time = line.match(/^\[?(\d\d:\d\d:\d\d)\]?\s+/)
-  const tone = /\b(ERROR|FATAL)\b/.test(line) ? 'failure' : /\bWARN\b/.test(line) ? 'warning'
+  const prefix = line.match(/^(?:(?:\d{4}-\d{2}-\d{2} )?\[?(\d{2}:\d{2}:\d{2})(?:[,.]\d+)?\]?\s*)(?:\[[^\]\n]+?\/)?(TRACE|DEBUG|INFO|WARN|ERROR|FATAL)\b/)
+  const level = prefix?.[2]
+  const tone = level === 'ERROR' || level === 'FATAL' ? 'failure' : level === 'WARN' ? 'warning'
     : /joined the game|Done \(/.test(line) ? 'success' : ''
-  return <div className={tone}>{time && <time>{time[1]}</time>}{line.slice(time?.[0].length)}</div>
+  return <div className={`log-line ${tone}`}>
+    {prefix ? <><time>{prefix[1]}</time>{' '}<span className="log-level">{level}</span>{' '}
+      {line.slice(prefix[0].length).replace(/^\]\s*:?\s*/, '').trimStart()}</> : line}
+  </div>
 }
 
 export function Console({ server, snapshot, onMinimize, onStop, stopping, minimized = false, error }: {
@@ -40,9 +46,9 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
   minimized?: boolean
   error: string
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const log = useRef<HTMLDivElement>(null)
   const [auto, setAuto] = useState(true)
+  const [showStats, setShowStats] = useState(false)
   const [cleared, setCleared] = useState(0)
   const [command, setCommand] = useState('')
   const [sending, setSending] = useState(false)
@@ -59,19 +65,8 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
   const message = error || snapshot.error || commandError
 
   useEffect(() => {
-    const element = dialog.current!
-    if (minimized) {
-      if (typeof element.close === 'function') element.close()
-      else element.open = false
-    } else if (!element.open) {
-      if (typeof element.showModal === 'function') element.showModal()
-      else element.open = true
-    }
-  }, [minimized])
-
-  useEffect(() => {
     if (!minimized && auto && log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [auto, totalLines, minimized])
+  }, [auto, totalLines, minimized, showStats])
 
   function navigate(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
@@ -124,8 +119,7 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
     }
   }
 
-  return <dialog ref={dialog} className="server-console" aria-label="Консоль сервера"
-    onCancel={(event) => { event.preventDefault(); onMinimize() }}>
+  return <section hidden={minimized} className="server-console" aria-label="Консоль сервера">
     <header>
       <Cover slug={server.slug} cover={server.cover} />
       <div>
@@ -135,7 +129,6 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
         <small>{[passport.minecraft && 'Minecraft ' + passport.minecraft, formatLoader(passport.loader),
           passport.java && 'Java ' + passport.java].filter(Boolean).join(' · ')}</small>
       </div>
-      <button aria-label={running ? 'Свернуть консоль' : 'Закрыть консоль'} onClick={onMinimize}>{running ? '−' : '×'}</button>
     </header>
     <dl>
       <div><dt>Игроки</dt><dd>{players ?? '—'}{maxPlayers != null && <small>/ {maxPlayers}</small>}</dd></div>
@@ -155,11 +148,12 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
       <button onClick={() => void copyLog()}>
         <span aria-live="polite">{logCopied ? '✓ Скопировано' : 'Копировать полный лог'}</span>
       </button>
+      <button aria-pressed={showStats} onClick={() => setShowStats(!showStats)}>Строки статистики</button>
       <button aria-pressed={auto} onClick={() => setAuto(!auto)}>Автопрокрутка</button>
       <button onClick={() => setCleared(totalLines)} title="Очистить только экран">Очистить</button>
     </div>
     <div className="console-log" ref={log} role="log" tabIndex={0} aria-label="Вывод сервера">
-      {lines.map((line, i) => firstLine + i >= cleared && <LogLine key={firstLine + i} line={line} />)}
+      {lines.map((line, i) => firstLine + i >= cleared && (showStats || !statsLine.test(line)) && <LogLine key={firstLine + i} line={line} />)}
     </div>
     {running && <form onSubmit={submit}>
       <input aria-label="Команда сервера" placeholder="Введите команду…" autoComplete="off" spellCheck={false}
@@ -171,7 +165,7 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
     {message && <p role="alert">{message}</p>}
     <footer>
       <small>{snapshot.address}</small>
-      <button onClick={onMinimize}>{running ? 'Свернуть' : 'Закрыть'}</button>
+      {!running && <button onClick={onMinimize}>Закрыть консоль</button>}
       {running && <button className="console-stop" onClick={() => {
         if (!stopping) onStop()
         else if (window.confirm('Завершить Java принудительно? Несохранённые изменения мира могут потеряться.')) onStop(true)
@@ -179,5 +173,5 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
         {stopping ? 'Завершить принудительно' : 'Остановить'}
       </button>}
     </footer>
-  </dialog>
+  </section>
 }

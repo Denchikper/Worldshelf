@@ -27,16 +27,18 @@ test.each([
   [true, false],
   [false, true],
   [true, true],
-])('показывает вкладки при наличии модов (%s) и плагинов (%s)', async (hasMods, hasPlugins) => {
+])('показывает вкладки независимо от наличия модов (%s) и плагинов (%s)', async (hasMods, hasPlugins) => {
   vi.mocked(invoke).mockResolvedValue({
     ...detail,
     passport: { ...detail.passport, mods: hasMods ? [item] : undefined, plugins: hasPlugins ? [item] : undefined },
   })
   render(<Server onStarted={vi.fn()} onRestore={vi.fn()} slug="snow" onBack={vi.fn()} onSaved={vi.fn()} />)
   await screen.findByText('Снежный сезон')
-  expect(!!screen.queryByText('Моды')).toBe(hasMods)
-  expect(!!screen.queryByText('Плагины')).toBe(hasPlugins)
   expect(screen.getByRole('tab', { name: 'История' })).toHaveAttribute('aria-selected', 'true')
+  fireEvent.click(screen.getByRole('tab', { name: /^Моды/ }))
+  if (!hasMods) expect(screen.getByText('Моды не найдены.')).toBeVisible()
+  fireEvent.click(screen.getByRole('tab', { name: /^Плагины/ }))
+  if (!hasPlugins) expect(screen.getByText('Плагины не найдены.')).toBeVisible()
 })
 
 test('сохраняет введённую заметку в форме при ошибке записи', async () => {
@@ -83,10 +85,9 @@ test('требует согласия с EULA и отдельного разре
   expect(invoke).toHaveBeenCalledWith('launch_server', {
     payload: { slug: 'snow', launcher: 'server.jar', eula: true, download: true },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Свернуть' }))
   fireEvent.click(screen.getByRole('button', { name: 'Полка' }))
   fireEvent.click(screen.getByRole('button', { name: 'Консоль' }))
-  expect(await screen.findByRole('dialog', { name: 'Консоль сервера' })).toBeVisible()
+  expect(await screen.findByRole('region', { name: 'Консоль сервера' })).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Остановить сервер' }))
   expect(invoke).toHaveBeenCalledWith('stop_server')
 })
@@ -125,4 +126,19 @@ test('удаляет сервер только после подтвержден
   expect(invoke).toHaveBeenCalledWith('delete_server', { payload: { slug: 'snow' } })
   expect(await screen.findByRole('dialog')).toBeVisible()
   expect(onBack).toHaveBeenCalledOnce()
+})
+
+test('показывает архивные файлы в раскрываемых папках', async () => {
+  vi.mocked(invoke).mockResolvedValue({
+    ...detail,
+    files: [{ path: 'server/world/region/r.0.0.mca', bytes: 42 }, { path: 'server/server.jar', bytes: 1024 }],
+  })
+  render(<Server onStarted={vi.fn()} onRestore={vi.fn()} slug="snow" onBack={vi.fn()} onSaved={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Файлы' }))
+  expect(screen.getByText('server.jar')).toBeVisible()
+  expect(screen.getByText('world').closest('details')).not.toHaveAttribute('open')
+  fireEvent.click(screen.getByText('world'))
+  fireEvent.click(screen.getByText('region'))
+  expect(screen.getByText('region').closest('details')).toHaveAttribute('open')
+  expect(screen.getByText('r.0.0.mca')).toBeInTheDocument()
 })

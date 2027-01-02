@@ -18,3 +18,11 @@
 .server-dock p { font-size: 13px; color: var(--muted); }
 .server-dock .online { color: #88e6bd; }
 #root:has(.server-dock) { padding-bottom: 95px; }
+
+.launch-files { min-width: 0; margin: 0; padding: 0; border: 0; }
+.launch-files legend { margin-bottom: 8px; }
+.launch-form .launch-files label { display: flex; align-items: center; gap: 12px; padding: 12px; margin-bottom: 5px;
+  border: 1px solid #465574; border-radius: 9px; background: #101a31; }
+.launch-form .launch-files label:has(:checked) { border-color: var(--gold); }
+.launch-files code { overflow-wrap: anywhere; }
+.launch-files small { margin-left: auto; color: var(--muted); }

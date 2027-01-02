@@ -203,6 +203,16 @@ struct Launch {
 type Process = std::sync::Arc<std::sync::Mutex<Option<console::Server>>>;
 
 #[tauri::command]
+async fn open_working_folder(payload: Slug) -> Result<(), String> {
+    archive_operation("Не удалось открыть рабочую папку", move |root| {
+        let path = archive::working_copy_path(root, &payload.slug)?;
+        tauri_plugin_opener::open_path(path, None::<&str>)?;
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
 async fn inspect_launch(payload: Slug) -> Result<launch::LaunchInfo, String> {
     archive_operation(
         "Не удалось подготовить запуск",
@@ -334,6 +344,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             inspect_launch,
+            open_working_folder,
             launch_server,
             server_snapshot,
             send_command,

@@ -1,15 +1,14 @@
-dialog.server-console {
+.server-console {
   --edge: #35425e;
   --soft: #afbed8;
-  width: min(708px, calc(100% - 24px));
+  overflow: hidden;
   padding: 0;
   background: #18223c;
   border: 1px solid #485575;
   border-radius: 17px;
-  box-shadow: 0 24px 70px #040818aa;
   font-variant-numeric: tabular-nums;
 }
-.server-console[open] { display: flex; flex-direction: column; }
+.server-console:not([hidden]) { display: flex; flex-direction: column; }
 .server-console > * { flex: none; }
 .server-console header {
   position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
@@ -25,10 +24,6 @@ dialog.server-console {
 .server-console h2 { font-size: 23px; margin: 0; letter-spacing: -.4px; }
 .console-title span { font-size: 12px; color: var(--soft); font-weight: 600; white-space: nowrap; }
 .server-console header small { display: block; margin-top: 4px; color: #d3ddf2; }
-.server-console header button {
-  position: absolute; top: 14px; right: 14px; width: 32px; min-height: 32px;
-  background: #0f1933a6; border-color: #ffffff30; font-size: 19px;
-}
 .server-console dl {
   display: grid; grid-template-columns: 1fr .8fr 1.15fr 1.35fr 1.16fr;
   margin: 0; padding: 16px 0; border-bottom: 1px solid var(--edge);
@@ -52,12 +47,17 @@ dialog.server-console {
 .console-tools button { color: var(--soft); border: none; font-size: 12px; padding: 0 6px; font-weight: 500; }
 .console-tools button[aria-pressed]::before { content: '↓'; font-size: 16px; }
 .server-console .console-log {
-  background: #0b1225; color: #dce4f6; padding: 13px 18px; flex: 0 1 270px; min-height: 94px;
+  background: #0b1225; color: #dce4f6; padding: 13px 18px; height: clamp(360px, 60vh, 840px);
   overflow: auto; scrollbar-color: #415071 transparent; scrollbar-width: thin;
-  font: 12.5px/1.82 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font: 13px/1.7 ui-monospace, SFMono-Regular, Consolas, monospace;
   white-space: pre-wrap; overflow-wrap: anywhere; outline-offset: -2px;
 }
-.console-log time { color: #92a2c2; margin-right: 12px; }
+.console-log time { color: #92a2c2; margin-right: 10px; }
+.log-line { padding-inline: 5px; border-radius: 4px; }
+.log-line.warning { background: #ffcb7712; }
+.log-line.failure { background: #ffb4ad18; }
+.log-level { display: inline-block; min-width: 5ch; margin-right: 8px; font-weight: 700; }
+.log-line:not(.warning, .failure, .success) .log-level { color: #a4bef1; }
 .server-console form { background: #101a31; border-block: 1px solid var(--edge); padding: 9px 16px; }
 .server-console form:focus-within { box-shadow: inset 0 0 0 1px var(--gold); }
 .server-console form::before { content: '›'; color: var(--gold); font-size: 20px; }

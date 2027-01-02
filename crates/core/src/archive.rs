@@ -30,6 +30,8 @@ pub struct Detail {
     pub notes: String,
     pub screenshots: Vec<String>,
     pub files: Vec<ArchivedFile>,
+    pub directories: Vec<String>,
+    pub working_copy: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -226,13 +228,75 @@ fn screenshots(dir: &Path) -> Result<Vec<String>> {
     Ok(names)
 }
 
+fn working_directory(dir: &Path, slug: &str, passport: &Passport) -> Option<PathBuf> {
+    let archive = dir.parent()?.parent()?;
+    let runs = child(archive.parent()?, "runs", true).ok()??;
+    if runs == archive {
+        return None;
+    }
+    let run = child(&runs, slug, true).ok()??;
+    let marker = child(&run, ".worldshelf-id", false).ok()??;
+    let identity = passport
+        .id
+        .clone()
+        .unwrap_or_else(|| dir.join("server").display().to_string());
+    (fs::read_to_string(marker).ok()? == identity).then_some(run)
+}
+
+pub fn working_copy_path(root: &Path, slug: &str) -> Result<PathBuf> {
+    let dir = server_dir(root, slug)?;
+    let passport = read_json(&passport_path(&dir)?)?;
+    working_directory(&dir, slug, &passport)
+        .context("Рабочая папка ещё не создана или не принадлежит серверу")
+}
+
+fn file_tree(root: PathBuf, include_files: bool) -> Result<(Vec<String>, Vec<ArchivedFile>)> {
+    let mut directories = Vec::new();
+    let mut files = Vec::new();
+    let mut pending = vec![(root, String::new())];
+    while let Some((parent, prefix)) = pending.pop() {
+        for item in fs::read_dir(parent)? {
+            let item = item?;
+            let kind = item.file_type()?;
+            let name = item.file_name();
+            let relative = format!("{prefix}{}", name.to_string_lossy());
+            if kind.is_dir() {
+                pending.push((item.path(), format!("{relative}/")));
+                directories.push(relative);
+            } else if include_files && kind.is_file() && relative != ".worldshelf-id" {
+                files.push(ArchivedFile {
+                    path: format!("server/{relative}"),
+                    bytes: item.metadata()?.len(),
+                });
+            }
+        }
+    }
+    directories.sort();
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok((directories, files))
+}
+
 fn detail(dir: &Path, slug: &str, stored: StoredPassport) -> Result<Detail> {
     let files = files(dir)?;
+    let run = working_directory(dir, slug, &stored.passport);
     let notes = stored.notes.clone();
+    let entry = entry(dir, slug, stored, &files);
+    let (directories, files, working_copy) = if let Some(run) = run {
+        let (directories, files) = file_tree(run, true)?;
+        (directories, files, true)
+    } else {
+        let directories = match child(dir, "server", true)? {
+            Some(server) => file_tree(server, false)?.0,
+            None => Vec::new(),
+        };
+        (directories, files, false)
+    };
     Ok(Detail {
-        entry: entry(dir, slug, stored, &files),
+        entry,
         notes,
         screenshots: screenshots(dir)?,
+        directories,
+        working_copy,
         files,
     })
 }

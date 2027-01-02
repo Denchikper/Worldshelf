@@ -27,7 +27,7 @@ export type Passport = {
   edited?: string[]
 }
 export type Entry = { slug: string; passport: Passport; bytes: number; favorite: boolean; cover?: string }
-export type Detail = Entry & { notes: string; screenshots: string[]; files: { path: string; bytes: number }[] }
+export type Detail = Entry & { notes: string; screenshots: string[]; directories?: string[]; working_copy?: boolean; files: { path: string; bytes: number }[] }
 export type Edit = Pick<Passport, 'name' | 'minecraft' | 'loader' | 'java' | 'years' | 'players' | 'ending'> & {
   notes: string
 }
@@ -139,4 +139,8 @@ export function readServerLog(slug: string) {
 
 export function deleteServer(slug: string) {
   return invoke<void>('delete_server', { payload: { slug } })
+}
+
+export function openWorkingFolder(slug: string) {
+  return invoke<void>('open_working_folder', { payload: { slug } })
 }

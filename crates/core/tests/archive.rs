@@ -260,3 +260,41 @@ fn deletes_server_and_its_own_run_without_retaining_a_copy() {
         .next()
         .is_none());
 }
+
+#[test]
+fn lists_empty_server_directories() {
+    let root = tempdir().unwrap();
+    let dir = fixture(root.path(), "valid", json!({"name": "Server"}));
+    fs::create_dir_all(dir.join("server/world/empty")).unwrap();
+    let detail = get_server(root.path(), "valid").unwrap();
+    assert_eq!(detail.directories, ["world", "world/empty"]);
+    assert!(detail.files.is_empty());
+}
+
+#[test]
+fn lists_empty_directories_in_owned_working_copy() {
+    let root = tempdir().unwrap();
+    let archive = root.path().join("archive");
+    let dir = fixture(
+        &archive,
+        "valid",
+        json!({"name": "Server", "id": "test-id"}),
+    );
+    fs::create_dir(dir.join("server")).unwrap();
+    let run = root.path().join("runs/valid");
+    fs::create_dir_all(run.join("mods")).unwrap();
+    fs::write(run.join("server.jar"), b"jar").unwrap();
+    fs::write(run.join(".worldshelf-id"), "foreign").unwrap();
+    assert!(!get_server(&archive, "valid").unwrap().working_copy);
+    assert!(worldshelf_core::archive::working_copy_path(&archive, "valid").is_err());
+    fs::write(run.join(".worldshelf-id"), "test-id").unwrap();
+    let detail = get_server(&archive, "valid").unwrap();
+    assert!(detail.working_copy);
+    assert_eq!(
+        worldshelf_core::archive::working_copy_path(&archive, "valid").unwrap(),
+        run.canonicalize().unwrap()
+    );
+    assert_eq!(detail.directories, ["mods"]);
+    assert_eq!(detail.files[0].path, "server/server.jar");
+    assert_eq!(detail.files.len(), 1);
+}
