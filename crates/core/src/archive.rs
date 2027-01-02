@@ -147,18 +147,29 @@ pub fn delete_server(root: &Path, slug: &str) -> Result<()> {
     let _guard = PASSPORT_WRITE
         .lock()
         .map_err(|_| anyhow::anyhow!("Архив занят"))?;
-    let dir = server_dir(root, slug)?;
-    let deleted = dir.with_file_name(format!(".deleted-{}", Uuid::new_v4()));
-    fs::rename(&dir, &deleted).context("Не удалось переместить сервер")?;
-    if let Err(error) = crate::index::remove(root, slug) {
-        fs::rename(&deleted, &dir).with_context(|| {
-            format!(
-                "Не удалось обновить индекс ({error:#}) и вернуть сервер из {}",
-                deleted.display()
-            )
-        })?;
-        return Err(error);
+    let root = root.canonicalize()?;
+    let dir = server_dir(&root, slug)?;
+    let passport: Passport = read_json(&passport_path(&dir)?)?;
+    let parent = root
+        .parent()
+        .context("Не найден родительский каталог архива")?;
+    if let Some(runs) = child(parent, "runs", true)? {
+        ensure!(runs != root, "Каталог runs занят архивом");
+        if let Some(run) = child(&runs, slug, true)? {
+            let identity = passport
+                .id
+                .unwrap_or_else(|| dir.join("server").display().to_string());
+            let marker = child(&run, ".worldshelf-id", false)?;
+            ensure!(
+                marker.map(fs::read_to_string).transpose()?.as_deref() == Some(&identity),
+                "Не удалось подтвердить принадлежность рабочей копии {}",
+                run.display()
+            );
+            fs::remove_dir_all(&run).context("Не удалось удалить рабочую копию")?;
+        }
     }
+    crate::index::remove(&root, slug)?;
+    fs::remove_dir_all(&dir).context("Не удалось удалить архив сервера")?;
     Ok(())
 }
 

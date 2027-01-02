@@ -238,17 +238,25 @@ fn cover_survives_reload_and_invalid_replacements() {
 }
 
 #[test]
-fn deleted_server_can_be_restored_from_hidden_folder() {
-    let root = tempdir().unwrap();
-    let dir = fixture(root.path(), "example", json!({"name": "Example"}));
-    worldshelf_core::archive::delete_server(root.path(), "example").unwrap();
-    assert!(list_servers(root.path()).unwrap().servers.is_empty());
-    let deleted = fs::read_dir(dir.parent().unwrap())
+fn deletes_server_and_its_own_run_without_retaining_a_copy() {
+    let temp = tempdir().unwrap();
+    let root = temp.path().join("archive");
+    let dir = fixture(
+        &root,
+        "example",
+        json!({"name": "Example", "id": "test-id"}),
+    );
+    let run = temp.path().join("runs/example");
+    fs::create_dir_all(&run).unwrap();
+    fs::write(run.join(".worldshelf-id"), "other-id").unwrap();
+    assert!(worldshelf_core::archive::delete_server(&root, "example").is_err());
+    assert!(dir.exists() && run.exists());
+
+    fs::write(run.join(".worldshelf-id"), "test-id").unwrap();
+    worldshelf_core::archive::delete_server(&root, "example").unwrap();
+    assert!(!run.exists());
+    assert!(fs::read_dir(dir.parent().unwrap())
         .unwrap()
         .next()
-        .unwrap()
-        .unwrap()
-        .path();
-    fs::rename(deleted, dir).unwrap();
-    assert!(get_server(root.path(), "example").is_ok());
+        .is_none());
 }

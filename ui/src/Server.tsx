@@ -355,7 +355,7 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
       </div>
       {deleting && <Modal title="Удалить сервер?" busy={deleteBusy} onClose={() => setDeleting(false)}>
         <div className="modal-body">
-          <p>«{passport.name}» исчезнет с полки. Архив останется в скрытой папке внутри <code>archive/servers</code>. Рабочая копия мира сохранится в <code>runs</code>.</p>
+          <p>Архив сервера «{passport.name}» и его рабочая копия мира будут удалены без возможности восстановления.</p>
           {deleteError && <p role="alert" className="notice">{deleteError}</p>}
         </div>
         <div className="modal-footer">
@@ -369,7 +369,7 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
               setDeleteError(errorMessage(reason, 'Не удалось удалить сервер.'))
               setDeleteBusy(false)
             }
-          }}>Удалить с полки</button>
+          }}>Удалить навсегда</button>
         </div>
       </Modal>}
       {choosingCover && <CoverDialog slug={slug} cover={detail.cover} onClose={() => setChoosingCover(false)}
