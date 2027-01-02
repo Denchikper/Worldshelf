@@ -83,14 +83,14 @@ function Session({ server, minimized, setMinimized, close }: {
     return () => { current = false; clearTimeout(timer) }
   }, [])
 
-  async function stop() {
+  async function stop(force = false) {
     setStopping(true)
     setStopError('')
     try {
-      await stopServer()
+      await stopServer(force)
     } catch (reason) {
       setStopError(errorMessage(reason, 'Не удалось остановить сервер.'))
-      setStopping(false)
+      setStopping(force)
     }
   }
 

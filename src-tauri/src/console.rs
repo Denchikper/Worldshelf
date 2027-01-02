@@ -39,6 +39,7 @@ pub struct Server {
     tps_command: Option<&'static str>,
     last_query: Option<Instant>,
     stopping: bool,
+    forced: bool,
 }
 
 impl Server {
@@ -66,6 +67,7 @@ impl Server {
             tps_command,
             last_query: None,
             stopping: false,
+            forced: false,
         }
     }
 
@@ -83,6 +85,14 @@ impl Server {
             "{command}"
         )?;
         self.stopping = command.eq_ignore_ascii_case("stop");
+        Ok(())
+    }
+
+    pub fn force_stop(&mut self) -> Result<()> {
+        if self.child.try_wait()?.is_none() {
+            self.child.kill()?;
+            self.forced = true;
+        }
         Ok(())
     }
 
@@ -132,7 +142,10 @@ impl Server {
             self.snapshot.error = Some(format!("Не удалось прочитать журнал: {error}"));
         }
         if let Some(status) = status {
-            if !status.success() {
+            if self.forced {
+                self.snapshot.error =
+                    Some("Процесс завершён принудительно. Проверьте рабочую копию мира.".into());
+            } else if !status.success() {
                 self.snapshot.error = Some(format!(
                     "Сервер завершился с ошибкой ({status}). Подробности в worldshelf.log"
                 ));

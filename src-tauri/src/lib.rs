@@ -265,8 +265,26 @@ fn send_command(command: String, state: tauri::State<'_, Process>) -> Result<(),
 }
 
 #[tauri::command]
-fn stop_server(state: tauri::State<'_, Process>) -> Result<(), String> {
-    send_command("stop".into(), state)
+async fn read_server_log(payload: Slug) -> Result<String, String> {
+    archive_operation(
+        "Не удалось прочитать журнал",
+        move |root| launch::read_log(root, &payload.slug),
+    )
+    .await
+}
+
+#[tauri::command]
+fn stop_server(state: tauri::State<'_, Process>, force: Option<bool>) -> Result<(), String> {
+    if force != Some(true) {
+        return send_command("stop".into(), state);
+    }
+    state
+        .try_lock()
+        .map_err(|_| "Сервер занят")?
+        .as_mut()
+        .ok_or("Сервер не запущен")?
+        .force_stop()
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -299,6 +317,7 @@ pub fn run() {
             server_snapshot,
             send_command,
             stop_server,
+            read_server_log,
             list_servers,
             get_server,
             search_plugins,

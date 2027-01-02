@@ -183,6 +183,23 @@ fn copy(source: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn read_log(root: &Path, slug: &str) -> Result<String> {
+    use std::io::Read;
+    const MAX_BYTES: u64 = 16 * 1024 * 1024;
+    let directory = inspect(root, slug)?.directory;
+    let path = child(&directory, "worldshelf.log", false)?.context("Журнал запуска не найден")?;
+    let mut bytes = Vec::new();
+    fs::File::open(&path)?
+        .take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() as u64 <= MAX_BYTES,
+        "Журнал больше 16 МиБ. Откройте файл {}",
+        path.display()
+    );
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 pub fn start(root: &Path, slug: &str, launcher: &str, eula: bool, download: bool) -> Result<Child> {
     start_with_log(root, slug, launcher, eula, download).map(|(child, _)| child)
 }

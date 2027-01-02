@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { errorMessage, sendCommand, type Entry, type ServerSnapshot } from './api'
+import { errorMessage, readServerLog, sendCommand, type Entry, type ServerSnapshot } from './api'
 import { Cover } from './Cover'
 import { formatLoader, formatSize } from './format'
 import './Console.css'
@@ -35,7 +35,7 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
   server: Entry
   snapshot: ServerSnapshot
   onMinimize: () => void
-  onStop: () => void
+  onStop: (force?: boolean) => void
   stopping: boolean
   minimized?: boolean
   error: string
@@ -46,6 +46,7 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
   const [cleared, setCleared] = useState(0)
   const [command, setCommand] = useState('')
   const [sending, setSending] = useState(false)
+  const [copyStatus, setCopyStatus] = useState('')
   const [commandError, setCommandError] = useState('')
   const history = useRef<string[]>([])
   const index = useRef(0)
@@ -53,7 +54,7 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
   const { running, ready, players, maxPlayers, tps, cpu, memory, lines, totalLines } = snapshot
   const { passport } = server
   const firstLine = totalLines - lines.length
-  const status = !running ? 'Остановлен' : stopping ? 'Остановка…' : ready ? 'В сети' : 'Запуск…'
+  const status = !running ? 'Остановлен' : stopping ? 'Ждём завершения Java…' : ready ? 'В сети' : 'Запуск…'
   const message = error || snapshot.error || commandError
 
   useEffect(() => {
@@ -77,6 +78,26 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
     if (!index.current) draft.current = command
     index.current = Math.max(0, Math.min(history.current.length, index.current + (event.key === 'ArrowUp' ? 1 : -1)))
     setCommand(index.current ? history.current[history.current.length - index.current] : draft.current)
+  }
+
+  async function copyLog() {
+    setCopyStatus('')
+    try {
+      if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        throw new Error('Буфер обмена недоступен. Полный журнал находится в worldshelf.log.')
+      }
+      // WebKit requires the clipboard write to start during the click.
+      const content = readServerLog(server.slug).then((text) => new Blob([text], { type: 'text/plain' }))
+      const [copied, log] = await Promise.allSettled([
+        (async () => navigator.clipboard.write([new ClipboardItem({ 'text/plain': content })]))(),
+        content,
+      ])
+      if (log.status === 'rejected') throw log.reason
+      if (copied.status === 'rejected') throw copied.reason
+      setCopyStatus('Журнал скопирован')
+    } catch (reason) {
+      setCopyStatus(errorMessage(reason, 'Не удалось скопировать журнал.'))
+    }
   }
 
   async function submit(event: FormEvent) {
@@ -129,6 +150,7 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
     </dl>
     <div className="console-tools">
       <b>Консоль</b>
+      <button onClick={() => void copyLog()}>Копировать полный лог</button>
       <button aria-pressed={auto} onClick={() => setAuto(!auto)}>Автопрокрутка</button>
       <button onClick={() => setCleared(totalLines)} title="Очистить только экран">Очистить</button>
     </div>
@@ -141,12 +163,16 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
         onChange={(event) => { setCommand(event.target.value); index.current = 0 }} />
       <button type="submit" disabled={!command.trim() || sending || stopping} aria-label="Отправить">↵</button>
     </form>}
+    {copyStatus && <p role="status">{copyStatus}</p>}
     {message && <p role="alert">{message}</p>}
     <footer>
       <small>{snapshot.address}</small>
       <button onClick={onMinimize}>{running ? 'Свернуть' : 'Закрыть'}</button>
-      {running && <button className="console-stop" disabled={stopping} onClick={onStop} aria-label="Остановить сервер">
-        {stopping ? 'Остановка…' : 'Остановить'}
+      {running && <button className="console-stop" onClick={() => {
+        if (!stopping) onStop()
+        else if (window.confirm('Завершить Java принудительно? Несохранённые изменения мира могут потеряться.')) onStop(true)
+      }} aria-label={stopping ? 'Завершить принудительно' : 'Остановить сервер'}>
+        {stopping ? 'Завершить принудительно' : 'Остановить'}
       </button>}
     </footer>
   </dialog>

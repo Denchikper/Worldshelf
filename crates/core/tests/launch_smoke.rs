@@ -67,6 +67,7 @@ fn start_stop_resume() -> anyhow::Result<()> {
         log.read_to_string(&mut output)?;
         assert!(output.contains("There are 0 of a max of 20 players online"));
         assert!(output.contains("Stopping server"));
+        assert_eq!(launch::read_log(&root, "demo")?, output);
     }
     assert_eq!(
         fs::read_to_string(tmp.path().join("runs/demo/world/data"))?,

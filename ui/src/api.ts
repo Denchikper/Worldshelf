@@ -125,10 +125,14 @@ export function sendCommand(command: string) {
   return invoke<void>('send_command', { command })
 }
 
-export function stopServer() {
-  return invoke<void>('stop_server')
+export function stopServer(force = false) {
+  return force ? invoke<void>('stop_server', { force }) : invoke<void>('stop_server')
 }
 
 export function searchPlugins(catalog: 'hangar' | 'modrinth', name: string) {
   return invoke<{ name: string; url: string }[]>('search_plugins', { catalog, name })
+}
+
+export function readServerLog(slug: string) {
+  return invoke<string>('read_server_log', { payload: { slug } })
 }

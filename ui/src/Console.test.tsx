@@ -43,3 +43,15 @@ test('отправляет команду, возвращает её стрел�
   expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи')
   expect(input).toHaveValue('list')
 })
+
+test('требует подтверждения перед принудительным завершением', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  const onStop = vi.fn()
+  render(<Console {...props} stopping onStop={onStop} />)
+  const force = screen.getByRole('button', { name: 'Завершить принудительно' })
+  fireEvent.click(force)
+  expect(onStop).not.toHaveBeenCalled()
+  fireEvent.click(force)
+  expect(onStop).toHaveBeenCalledWith(true)
+  confirm.mockRestore()
+})

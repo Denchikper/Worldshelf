@@ -48,7 +48,7 @@ dialog.server-console {
 .console-tools, .server-console footer, .server-console form { display: flex; align-items: center; gap: 10px; padding: 12px 19px; }
 .console-tools b, .server-console footer small { margin-right: auto; overflow-wrap: anywhere; }
 .console-tools b::before { content: '›_'; font: 16px monospace; margin-right: 8px; }
-.console-tools { padding-block: 8px; }
+.console-tools { padding-block: 8px; flex-wrap: wrap; }
 .console-tools button { color: var(--soft); border: none; font-size: 12px; padding: 0 6px; font-weight: 500; }
 .console-tools button[aria-pressed]::before { content: '↓'; font-size: 16px; }
 .server-console .console-log {
