@@ -284,7 +284,7 @@ export function Server({ slug, onBack, onSaved, ...launch }: { slug: string; onB
               setDeleteError('')
               setDeleting(true)
             }}>Удалить сервер</button>
-            <button className="ghost" onClick={() => setEditor('passport')}>Править паспорт</button>
+            <button className="ghost" onClick={() => setEditor('passport')}>Редактировать сведения</button>
           </div>
           <p className="coming muted">Клиент и экспорт появятся на этапах 6–7.</p>
         </div>
