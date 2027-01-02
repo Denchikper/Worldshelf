@@ -46,7 +46,8 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
   const [cleared, setCleared] = useState(0)
   const [command, setCommand] = useState('')
   const [sending, setSending] = useState(false)
-  const [copyStatus, setCopyStatus] = useState('')
+  const [logCopied, setLogCopied] = useState(false)
+  const [copyError, setCopyError] = useState('')
   const [commandError, setCommandError] = useState('')
   const history = useRef<string[]>([])
   const index = useRef(0)
@@ -81,7 +82,8 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
   }
 
   async function copyLog() {
-    setCopyStatus('')
+    setLogCopied(false)
+    setCopyError('')
     try {
       if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
         throw new Error('Буфер обмена недоступен. Полный журнал находится в worldshelf.log.')
@@ -94,9 +96,9 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
       ])
       if (log.status === 'rejected') throw log.reason
       if (copied.status === 'rejected') throw copied.reason
-      setCopyStatus('Журнал скопирован')
+      setLogCopied(true)
     } catch (reason) {
-      setCopyStatus(errorMessage(reason, 'Не удалось скопировать журнал.'))
+      setCopyError(errorMessage(reason, 'Не удалось скопировать журнал.'))
     }
   }
 
@@ -150,7 +152,9 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
     </dl>
     <div className="console-tools">
       <b>Консоль</b>
-      <button onClick={() => void copyLog()}>Копировать полный лог</button>
+      <button onClick={() => void copyLog()}>
+        <span aria-live="polite">{logCopied ? '✓ Скопировано' : 'Копировать полный лог'}</span>
+      </button>
       <button aria-pressed={auto} onClick={() => setAuto(!auto)}>Автопрокрутка</button>
       <button onClick={() => setCleared(totalLines)} title="Очистить только экран">Очистить</button>
     </div>
@@ -163,7 +167,7 @@ export function Console({ server, snapshot, onMinimize, onStop, stopping, minimi
         onChange={(event) => { setCommand(event.target.value); index.current = 0 }} />
       <button type="submit" disabled={!command.trim() || sending || stopping} aria-label="Отправить">↵</button>
     </form>}
-    {copyStatus && <p role="status">{copyStatus}</p>}
+    {copyError && <p role="alert">{copyError}</p>}
     {message && <p role="alert">{message}</p>}
     <footer>
       <small>{snapshot.address}</small>

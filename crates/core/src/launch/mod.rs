@@ -260,7 +260,11 @@ pub fn start_with_log(
     let log = tempfile::NamedTempFile::new_in(&dest)?;
     let reader = log.reopen()?;
     let log = log.persist(dest.join("worldshelf.log"))?;
-    let child = Command::new(java)
+    let mut command = Command::new(java);
+    // Cargo's fallback paths can overflow the error buffer in older JNA on macOS.
+    #[cfg(target_os = "macos")]
+    command.env_remove("DYLD_FALLBACK_LIBRARY_PATH");
+    let child = command
         .current_dir(&dest)
         .args(args)
         .arg("nogui")
