@@ -1,6 +1,6 @@
 CLAUDE.md
 target/
-
+/docs/IDEAS.md
 /ui/node_modules/
 /ui/dist/
 /src-tauri/gen/
